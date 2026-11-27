@@ -34,11 +34,12 @@ export function GameMap(props: GameMapProps) {
         me: props.me ?? null,
         teammates: props.teammates ?? [],
         reveals: props.reveals ?? [],
+        pickups: props.pickups ?? [],
         focusToken: props.focusToken ?? 0,
         showArena: props.showArena !== false,
         chromeInsetBottom: props.chromeInsetBottom ?? 12,
       }),
-    [props.center, props.radiusM, props.jail, props.me, props.teammates, props.reveals, props.focusToken, props.showArena, props.chromeInsetBottom],
+    [props.center, props.radiusM, props.jail, props.me, props.teammates, props.reveals, props.pickups, props.focusToken, props.showArena, props.chromeInsetBottom],
   )
 
   useEffect(() => {

@@ -10,6 +10,7 @@ export const MIGRATION_FILES = [
   '0003_api.sql',
   '0004_security.sql',
   '0005_members_rls.sql',
+  '0006_powerups.sql',
 ]
 
 export function readMigrations() {

@@ -1,4 +1,4 @@
-import { gameStateSchema, myGameSchema, pendingJoinSchema, type GameState } from '@/domain'
+import { gameStateSchema, myGameSchema, pendingJoinSchema, type GameState, type PingStart } from '@/domain'
 import { getSupabase } from '@/lib/supabase'
 import { z } from 'zod'
 
@@ -193,6 +193,51 @@ export async function getGameState(code: string) {
 export async function listMyGames() {
   const data = await rpc('list_my_games', {})
   return z.array(myGameSchema).parse(data)
+}
+
+export type MatchOptions = {
+  powerupsEnabled: boolean
+  sites: { lat: number; lng: number; safe: true }[]
+  pingStart: PingStart
+  pingStartMinutes: number
+  pingStartCaptures: number
+  firstAfterSeconds: number
+  checkSeconds: number
+  spawnPercent: number
+  minGapSeconds: number
+  maxOnMap: number
+  ttlSeconds: number
+  collectRadiusM: number
+  maxUses: number
+}
+
+export async function configureMatchOptions(code: string, options: MatchOptions) {
+  return asState(
+    await rpc('configure_match_options', {
+      p_code: code,
+      p_powerups_enabled: options.powerupsEnabled,
+      p_sites: options.sites,
+      p_ping_start: options.pingStart,
+      p_ping_start_minutes: options.pingStartMinutes,
+      p_ping_start_captures: options.pingStartCaptures,
+      p_first_after_seconds: options.firstAfterSeconds,
+      p_check_seconds: options.checkSeconds,
+      p_spawn_percent: options.spawnPercent,
+      p_min_gap_seconds: options.minGapSeconds,
+      p_max_on_map: options.maxOnMap,
+      p_ttl_seconds: options.ttlSeconds,
+      p_collect_radius_m: options.collectRadiusM,
+      p_max_uses: options.maxUses,
+    }),
+  )
+}
+
+export async function collectPowerup(code: string, pickupId: string, key: string) {
+  return asState(await rpc('collect_powerup', { p_code: code, p_pickup_id: pickupId, p_key: key }))
+}
+
+export async function activatePowerup(code: string, key: string) {
+  return asState(await rpc('activate_powerup', { p_code: code, p_key: key }))
 }
 
 export async function createRematch(code: string) {

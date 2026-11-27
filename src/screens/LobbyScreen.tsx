@@ -19,6 +19,8 @@ import { QRCodeView } from '@/components/QRCode'
 import { Avatar, Banner, Button, Screen, Sheet } from '@/components/ui'
 import type { GameState, Member } from '@/domain'
 import { invitationUrl } from '@/env'
+import { pingScheduleLabel } from '@/lib/modifiers'
+import { PowerUpRules } from '@/components/powerups'
 import { formatSpan } from '@/lib/time'
 import { useGameStore } from '@/store/game'
 import { useViewport } from '@/hooks/useViewport'
@@ -99,6 +101,7 @@ export function LobbyScreen({
         </View>
       ) : null}
       <Summary state={state} />
+      {state.game.powerupsEnabled ? <PowerUpRules /> : null}
       <Banner
         tone={foreground === 'granted' ? 'info' : 'warn'}
         text={
@@ -215,6 +218,8 @@ function Summary({ state }: { state: GameState }) {
     ['Length', formatSpan(state.game.durationSeconds)],
     ['Ping', `${state.game.pingIntervalSeconds}s · ${state.game.pingRadiusM} m`],
     ['Jailbreak', state.game.jailbreakEnabled ? `On · ${state.game.jailbreakHoldSeconds}s` : 'Off'],
+    ['First reveal', pingScheduleLabel(state.game)],
+    ['Power-ups', state.game.powerupsEnabled ? 'On · safe points only' : 'Off'],
   ]
   return (
     <View style={styles.summary}>

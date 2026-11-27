@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { GameError, createGame } from '@/api/game'
+import { GameError, configureMatchOptions, createGame } from '@/api/game'
 import { AvatarPicker } from '@/components/AvatarPicker'
 import { GameMap } from '@/maps/GameMap'
+import { PowerUpRules } from '@/components/powerups'
 import { Button, CheckRow, Disclosure, Field, NavButton, SectionLabel, Segmented, Slider, Stepper } from '@/components/ui'
-import { DEFAULTS, LIMITS, type LatLng } from '@/domain'
+import { DEFAULTS, LIMITS, type LatLng, type PingStart } from '@/domain'
 import { SAFETY_RULES } from '@/content/rules'
-import { destinationPoint } from '@/lib/geo'
+import { destinationPoint, haversineMeters } from '@/lib/geo'
+import { MODIFIER_DEFAULTS, modifiersAreDefault, pingScheduleLabel } from '@/lib/modifiers'
 import { formatSpan } from '@/lib/time'
 import { readCurrentFix } from '@/location/service'
 import { usePreferences } from '@/store/preferences'
@@ -35,7 +37,15 @@ export function CreateScreen() {
   const [hold, setHold] = useState(DEFAULTS.jailbreakHoldSeconds)
   const [center, setCenter] = useState<LatLng | null>(null)
   const [jail, setJail] = useState<LatLng | null>(null)
-  const [pick, setPick] = useState<'center' | 'jail'>('center')
+  const [pick, setPick] = useState<'center' | 'jail' | 'site'>('center')
+  const [powerupsEnabled, setPowerupsEnabled] = useState(MODIFIER_DEFAULTS.powerupsEnabled)
+  const [sites, setSites] = useState<LatLng[]>([])
+  const [pingStart, setPingStart] = useState<PingStart>(MODIFIER_DEFAULTS.pingStart)
+  const [pingMinutes, setPingMinutes] = useState(MODIFIER_DEFAULTS.pingStartMinutes)
+  const [pingCaptures, setPingCaptures] = useState(MODIFIER_DEFAULTS.pingStartCaptures)
+  const [firstAfter, setFirstAfter] = useState(MODIFIER_DEFAULTS.firstAfterSeconds)
+  const [spawnPercent, setSpawnPercent] = useState(MODIFIER_DEFAULTS.spawnPercent)
+  const [maxUses, setMaxUses] = useState(MODIFIER_DEFAULTS.maxUses)
   const [agree, setAgree] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -58,6 +68,21 @@ export function CreateScreen() {
   }, [])
 
   function onPick(point: LatLng) {
+    if (pick === 'site' && powerupsEnabled && center) {
+      const boundary = haversineMeters(center.latitude, center.longitude, point.latitude, point.longitude)
+      const jailDistance = jail ? haversineMeters(jail.latitude, jail.longitude, point.latitude, point.longitude) : Infinity
+      if (boundary > radiusM) {
+        setError('That pickup is outside the boundary.')
+        return
+      }
+      if (jail && jailDistance <= 25) {
+        setError('That pickup is inside the jail.')
+        return
+      }
+      setSites((current) => (current.length >= 8 ? current : [...current, point]))
+      setError(null)
+      return
+    }
     if (pick === 'jail' && mode === 'classic') setJail(point)
     else {
       setCenter(point)
@@ -97,6 +122,38 @@ export function CreateScreen() {
         jailbreakEnabled: mode === 'classic' && jailbreak,
         jailbreakHoldSeconds: hold,
       })
+      const custom = !modifiersAreDefault({
+        powerupsEnabled,
+        pingStart,
+        pingStartMinutes: pingMinutes,
+        pingStartCaptures: pingCaptures,
+        firstAfterSeconds: firstAfter,
+        checkSeconds: MODIFIER_DEFAULTS.checkSeconds,
+        spawnPercent,
+        minGapSeconds: MODIFIER_DEFAULTS.minGapSeconds,
+        maxOnMap: MODIFIER_DEFAULTS.maxOnMap,
+        ttlSeconds: MODIFIER_DEFAULTS.ttlSeconds,
+        collectRadiusM: MODIFIER_DEFAULTS.collectRadiusM,
+        maxUses,
+        siteCount: sites.length,
+      })
+      if (custom) {
+        await configureMatchOptions(state.game.code, {
+          powerupsEnabled,
+          sites: sites.map((site) => ({ lat: site.latitude, lng: site.longitude, safe: true as const })),
+          pingStart,
+          pingStartMinutes: pingMinutes,
+          pingStartCaptures: pingCaptures,
+          firstAfterSeconds: firstAfter,
+          checkSeconds: MODIFIER_DEFAULTS.checkSeconds,
+          spawnPercent,
+          minGapSeconds: MODIFIER_DEFAULTS.minGapSeconds,
+          maxOnMap: MODIFIER_DEFAULTS.maxOnMap,
+          ttlSeconds: MODIFIER_DEFAULTS.ttlSeconds,
+          collectRadiusM: MODIFIER_DEFAULTS.collectRadiusM,
+          maxUses,
+        })
+      }
       router.replace(`/game/${state.game.code}`)
     } catch (caught) {
       setError(caught instanceof GameError ? caught.message : 'Could not create the game')
@@ -131,7 +188,7 @@ export function CreateScreen() {
         radiusM={radiusM}
         jail={mode === 'classic' && center ? jail : null}
         me={center ? { ...center, color: colors.mapYou } : null}
-        pickMode={pick}
+        pickMode={pick === 'site' ? null : pick}
         onPick={onPick}
         focusToken={focus}
         showArena={Boolean(center)}
@@ -164,6 +221,11 @@ export function CreateScreen() {
               style={[styles.tool, pick === 'jail' && styles.toolJail, !center && { opacity: 0.4 }]}
             >
               <Text style={[display, styles.toolLabel, pick === 'jail' && { color: colors.ink }]}>Jail</Text>
+            </Pressable>
+          ) : null}
+          {powerupsEnabled ? (
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: pick === 'site' }} onPress={() => setPick('site')} style={[styles.tool, pick === 'site' && styles.toolBoundary]}>
+              <Text style={[display, styles.toolLabel, pick === 'site' && { color: colors.ink }]}>Pickup</Text>
             </Pressable>
           ) : null}
           <Pressable accessibilityRole="button" onPress={useHere} style={styles.tool}>
@@ -232,13 +294,46 @@ export function CreateScreen() {
       ) : (
         <Text style={styles.note}>Infection has no jail. A confirmed tag turns that runner into a hunter.</Text>
       )}
+      <SectionLabel index="05" title="Power-ups" hint="Off by default. The match plays exactly as before until you turn this on." />
+      <CheckRow label="Power-ups enabled" checked={powerupsEnabled} onPress={() => setPowerupsEnabled((value) => !value)} />
+      {powerupsEnabled ? (
+        <>
+          <PowerUpRules />
+          <Text style={styles.note}>
+            Tap Pickup, then the map, to mark public safe points. Spawning stays off until at least one point is saved. {sites.length} marked.
+          </Text>
+          {sites.map((site, index) => (
+            <Pressable key={`${site.latitude}-${site.longitude}`} onPress={() => setSites((current) => current.filter((_, item) => item !== index))} style={styles.reviewRow}>
+              <Text style={[mono, styles.reviewValue]}>{site.latitude.toFixed(5)}, {site.longitude.toFixed(5)}</Text>
+              <Text style={styles.reviewLabel}>Remove</Text>
+            </Pressable>
+          ))}
+          <Text style={styles.note}>I confirm each marked point is publicly accessible and safe to reach on foot.</Text>
+          <Slider label="First pickup after" value={firstAfter} min={60} max={600} step={30} onChange={setFirstAfter} format={(value) => `${Math.round(value / 60)} min`} />
+          <Slider label="Spawn chance" value={spawnPercent} min={10} max={70} step={5} onChange={setSpawnPercent} format={(value) => `${value}%`} />
+          <Stepper label="Uses per player" value={maxUses} min={1} max={3} step={1} onChange={setMaxUses} />
+        </>
+      ) : null}
+      <SectionLabel title="First reveal" hint={pingScheduleLabel({ pingStart, pingStartMinutes: pingMinutes, pingStartCaptures: pingCaptures })} />
+      <Segmented
+        value={pingStart}
+        onChange={setPingStart}
+        options={[
+          { value: 'default', label: 'Standard' },
+          { value: 'hunters_released', label: 'Release' },
+          { value: 'after_minutes', label: 'Minutes' },
+          { value: 'after_captures', label: 'Captures' },
+        ]}
+      />
+      {pingStart === 'after_minutes' ? <Stepper label="Active minutes" value={pingMinutes} min={1} max={20} step={1} onChange={setPingMinutes} /> : null}
+      {pingStart === 'after_captures' ? <Stepper label="Confirmed captures" value={pingCaptures} min={1} max={15} step={1} onChange={setPingCaptures} /> : null}
       <Disclosure title="Advanced rules">
         <Slider label="Ping every" value={pingEvery} min={30} max={180} step={15} onChange={setPingEvery} format={(value) => `${value}s`} />
         <Slider label="Uncertainty" value={pingRadius} min={15} max={100} step={5} onChange={setPingRadius} format={(value) => `${value} m`} />
         {mode === 'classic' ? <Stepper label="Jailbreak hold" value={hold} min={3} max={20} step={1} onChange={setHold} format={(value) => `${value}s`} /> : null}
       </Disclosure>
 
-      <SectionLabel index="05" title="Review and launch" hint="This opens the lobby. The hunt starts when the host presses Start." />
+      <SectionLabel index="06" title="Review and launch" hint="This opens the lobby. The hunt starts when the host presses Start." />
       <Review
         rows={[
           ['Mode', mode],
@@ -249,6 +344,8 @@ export function CreateScreen() {
           ['Head start', formatSpan(headStart)],
           ['Length', formatSpan(duration)],
           ['Jailbreak', mode === 'classic' && jailbreak ? `On · ${hold}s` : 'Off'],
+          ['Power-ups', powerupsEnabled ? `${sites.length} safe points` : 'Off'],
+          ['First reveal', pingStart === 'default' ? 'Standard' : pingStart.replace('_', ' ')],
         ]}
       />
       {SAFETY_RULES.slice(0, 2).map((rule) => (

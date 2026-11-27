@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { GameError, createRematch } from '@/api/game'
 import { Button, Screen } from '@/components/ui'
-import { describeEvent } from '@/lib/eventCopy'
+import { describeEvent, eventOffsetLabel } from '@/lib/eventCopy'
 import { formatClock } from '@/lib/time'
 import { useGameStore } from '@/store/game'
 import { useViewport } from '@/hooks/useViewport'
@@ -22,10 +22,17 @@ export function ResultsScreen() {
   const accent = huntersWon ? colors.hunter : runnersWon ? colors.runner : colors.muted
   const wash = huntersWon ? '#16080C' : runnersWon ? '#071416' : colors.bg
   const events = [...state.events]
-    .sort((a, b) => b.id - a.id)
-    .map((event) => ({ id: event.id, label: describeEvent(event.type, event.payload) }))
-    .filter((event): event is { id: number; label: string } => Boolean(event.label))
-    .slice(0, 8)
+    .sort((a, b) => a.id - b.id)
+    .map((event) => ({
+      id: event.id,
+      label: describeEvent(event.type, event.payload),
+      clock: eventOffsetLabel(event.createdAt, state.game.startedAt),
+      mine: event.actorMemberId === state.me.memberId,
+      type: event.type,
+    }))
+    .filter((event): event is { id: number; label: string; clock: string; mine: boolean; type: string } => Boolean(event.label))
+  const collected = events.filter((event) => event.type === 'powerup_collected' && event.mine).length
+  const used = events.filter((event) => event.type === 'powerup_activated' && event.mine).length
 
   const stats: [string, string][] = [
     ['Duration', formatClock(state.stats.durationSeconds * 1000)],
@@ -60,6 +67,12 @@ export function ResultsScreen() {
             {yours.map(([label, value]) => (
               <Row key={label} label={label} value={value} />
             ))}
+            {state.game.powerupsEnabled || collected + used > 0 ? (
+              <>
+                <Row label="Power-ups collected" value={String(collected)} />
+                <Row label="Power-ups used" value={String(used)} />
+              </>
+            ) : null}
           </View>
         </View>
         <View style={styles.roster}>
@@ -76,11 +89,12 @@ export function ResultsScreen() {
         </View>
         {events.length > 0 ? (
           <View style={styles.roster}>
-            <Text style={[display, styles.section]}>Match events</Text>
+            <Text style={[display, styles.section]}>Match timeline</Text>
             {events.map((event) => (
-              <Text key={event.id} style={styles.event}>
-                {event.label}
-              </Text>
+              <View key={event.id} style={styles.player}>
+                <Text style={[mono, styles.playerMeta]}>{event.clock}</Text>
+                <Text style={[body, { flex: 1, fontSize: 15 }]}>{event.label}</Text>
+              </View>
             ))}
           </View>
         ) : null}

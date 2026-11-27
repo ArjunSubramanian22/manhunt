@@ -111,6 +111,17 @@ export function GameMap(props: GameMapProps) {
     if (!map?.getSource('boundary')) return
     const arena = current.showArena !== false
     map.getSource('boundary')?.setData(arena ? boundary(current.center.latitude, current.center.longitude, current.radiusM) : empty())
+    map.getSource('pickups')?.setData({
+      type: 'FeatureCollection',
+      features: (current.pickups ?? []).map((item) => ({
+        type: 'Feature',
+        properties: { color: item.color },
+        geometry: { type: 'Polygon', coordinates: [circlePolygon(item.latitude, item.longitude, item.radiusM)] },
+      })),
+    })
+    map.getSource('pickup-points')?.setData(
+      points((current.pickups ?? []).map((item) => ({ latitude: item.latitude, longitude: item.longitude, color: item.color }))),
+    )
     map.getSource('reveals')?.setData({
       type: 'FeatureCollection',
       features: (current.reveals ?? []).map((item) => ({
@@ -132,6 +143,15 @@ export function GameMap(props: GameMapProps) {
     if (current.me) labels.push({ id: 'me', latitude: current.me.latitude, longitude: current.me.longitude, label: 'You', tone: 'you' })
     for (const mate of current.teammates ?? []) {
       labels.push({ latitude: mate.latitude, longitude: mate.longitude, label: mate.label, id: `mate:${mate.id}`, tone: 'team' })
+    }
+    for (const pickup of current.pickups ?? []) {
+      labels.push({
+        latitude: pickup.latitude,
+        longitude: pickup.longitude,
+        label: pickup.label,
+        id: `pickup:${pickup.id}`,
+        tone: 'reveal',
+      })
     }
     for (const reveal of current.reveals ?? []) {
       labels.push({
@@ -212,6 +232,26 @@ export function GameMap(props: GameMapProps) {
           })
           live.addLayer({ id: 'boundary-fill', type: 'fill', source: 'boundary', paint: { 'fill-color': colors.mapBoundary, 'fill-opacity': 0.1 } })
           live.addLayer({ id: 'boundary-line', type: 'line', source: 'boundary', paint: { 'line-color': colors.mapBoundary, 'line-width': 3 } })
+          live.addSource('pickups', { type: 'geojson', data: empty() })
+          live.addLayer({
+            id: 'pickups-fill',
+            type: 'fill',
+            source: 'pickups',
+            paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.12 },
+          })
+          live.addLayer({
+            id: 'pickups-line',
+            type: 'line',
+            source: 'pickups',
+            paint: { 'line-color': ['get', 'color'], 'line-width': 2, 'line-dasharray': [1.2, 1] },
+          })
+          live.addSource('pickup-points', { type: 'geojson', data: empty() })
+          live.addLayer({
+            id: 'pickup-points',
+            type: 'circle',
+            source: 'pickup-points',
+            paint: { 'circle-radius': 7, 'circle-color': ['get', 'color'], 'circle-stroke-width': 2, 'circle-stroke-color': '#ffffff' },
+          })
           live.addSource('reveals', { type: 'geojson', data: empty() })
           live.addLayer({
             id: 'reveals-fill',

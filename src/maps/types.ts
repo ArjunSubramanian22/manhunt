@@ -22,6 +22,7 @@ export type GameMapProps = {
   reveals?: MapReveal[]
   pickMode?: 'center' | 'jail' | null
   onPick?: (point: MapPoint) => void
+  pickups?: { id: string; latitude: number; longitude: number; radiusM: number; label: string; color: string }[]
   focusToken?: number
   /** When false, streets stay visible and no boundary or jail is drawn yet. */
   showArena?: boolean

@@ -20,6 +20,8 @@ export const GAME_PHASES = ['lobby', 'head_start', 'active', 'paused', 'finished
 export const ROLES = ['hunter', 'runner', 'referee'] as const
 export const PLAYER_STATUSES = ['active', 'jailed', 'eliminated', 'disconnected'] as const
 export const PROXIMITY = ['safe', 'near', 'warning', 'danger', 'unknown'] as const
+export const POWERUPS = ['decoy', 'recon', 'expose', 'ghost'] as const
+export const PING_STARTS = ['default', 'hunters_released', 'after_minutes', 'after_captures'] as const
 
 export const LIMITS = {
   radiusMin: 50,
@@ -80,6 +82,7 @@ export const revealSchema = z.object({
   sampledAt: timestampSchema,
   ageSeconds: z.number(),
   stale: z.boolean(),
+  source: z.enum(['ping', 'expose']).optional(),
 })
 
 export const teammateSchema = z.object({
@@ -167,6 +170,13 @@ export const gameStateSchema = z.object({
     finishedAt: timestampSchema.nullable(),
     rematchCode: z.string().nullable(),
     version: z.number(),
+    powerupsEnabled: z.boolean().optional(),
+    pingStart: z.enum(PING_STARTS).optional(),
+    pingStartMinutes: z.number().optional(),
+    pingStartCaptures: z.number().optional(),
+    revealsOpen: z.boolean().optional(),
+    powerupUsesMax: z.number().optional(),
+    powerupCollectRadiusM: z.number().optional(),
   }),
   me: z.object({
     memberId: z.string().uuid(),
@@ -196,6 +206,37 @@ export const gameStateSchema = z.object({
   refereeLocations: z.array(teammateSchema),
   joinRequests: z.array(joinRequestSchema),
   events: z.array(gameEventSchema),
+  inventory: z
+    .object({
+      kind: z.enum(POWERUPS).nullable(),
+      usesSpent: z.number(),
+      usesMax: z.number(),
+    })
+    .optional(),
+  pickups: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        kind: z.enum(POWERUPS),
+        latitude: z.number(),
+        longitude: z.number(),
+        radiusM: z.number(),
+        expiresAt: timestampSchema,
+        remainingMs: z.number(),
+      }),
+    )
+    .optional(),
+  recon: z
+    .array(
+      z.object({
+        nickname: z.string(),
+        lat: z.number(),
+        lng: z.number(),
+        radiusM: z.number(),
+      }),
+    )
+    .nullable()
+    .optional(),
   stats: z.object({
     confirmedTags: z.number(),
     successfulJailbreaks: z.number(),
@@ -232,5 +273,7 @@ export type GamePhase = (typeof GAME_PHASES)[number]
 export type PlayerRole = (typeof ROLES)[number]
 export type Proximity = (typeof PROXIMITY)[number]
 export type AvatarId = (typeof AVATARS)[number]
+export type PowerUpKind = (typeof POWERUPS)[number]
+export type PingStart = (typeof PING_STARTS)[number]
 
 export type LatLng = { latitude: number; longitude: number }

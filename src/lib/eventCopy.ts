@@ -35,7 +35,26 @@ export function describeEvent(type: string, payload: Payload): string | null {
       return `${text(payload, 'nickname')} left`.trim()
     case 'player_removed':
       return `${text(payload, 'nickname')} was removed`.trim()
+    case 'powerup_collected':
+      return `${text(payload, 'nickname')} collected ${text(payload, 'kind')}`.trim()
+    case 'powerup_activated':
+      return `${text(payload, 'nickname')} used ${text(payload, 'kind')}`.trim()
+    case 'powerup_spawned':
+      return `A ${text(payload, 'kind')} pickup appeared`.trim()
+    case 'options_updated':
+      return payload.powerups === true ? 'Power-ups turned on' : 'Match options updated'
     default:
       return null
   }
+}
+
+export function eventOffsetLabel(createdAt: string, startedAt: string | null) {
+  if (!startedAt) return 'Lobby'
+  const delta = Date.parse(createdAt) - Date.parse(startedAt)
+  if (Number.isNaN(delta)) return ''
+  const sign = delta < 0 ? '-' : ''
+  const total = Math.abs(Math.round(delta / 1000))
+  const minutes = Math.floor(total / 60)
+  const seconds = total % 60
+  return `${sign}${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }

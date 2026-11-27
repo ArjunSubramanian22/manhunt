@@ -96,6 +96,10 @@ export function HowToScreen() {
             </View>
           ))}
         </View>
+        <Text style={[display, styles.section]}>Optional power-ups</Text>
+        <Text style={styles.body}>
+          Power-ups are off unless the host turns them on. Decoy replaces your next ping with a false circle. Ghost skips that ping. Recon shows still hunter circles, at least 60 meters wide, for 15 seconds. Expose forces one extra approximate runner ping. None of them show an exact position or a direction.
+        </Text>
         <Text style={[display, styles.section]}>Safety</Text>
         {SAFETY_RULES.map((rule, index) => (
           <View key={rule} style={styles.rule}>

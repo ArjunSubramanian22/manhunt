@@ -105,6 +105,24 @@ export function mapDocument(styleUrl: string) {
       ? { type: 'FeatureCollection', features: [circle(command.me.latitude, command.me.longitude, command.me.accuracy)] }
       : empty();
     map.getSource('accuracy').setData(accuracy);
+    map.getSource('pickups').setData({
+      type: 'FeatureCollection',
+      features: (command.pickups || []).map((item) => {
+        const feature = circle(item.latitude, item.longitude, item.radiusM);
+        feature.properties = { color: item.color || '#A855F7' };
+        return feature;
+      }),
+    });
+    map.getSource('pickup-points').setData({
+      type: 'FeatureCollection',
+      features: (command.pickups || []).map((item) => ({
+        type: 'Feature',
+        properties: { color: item.color || '#A855F7' },
+        geometry: { type: 'Point', coordinates: [item.longitude, item.latitude] },
+      })),
+    });
+    clearLabels('pickup:');
+    (command.pickups || []).forEach((item) => setLabel('pickup:' + (item.id || item.label), item.longitude, item.latitude, item.label || 'Pickup', 'reveal'));
     map.getSource('reveals').setData({
       type: 'FeatureCollection',
       features: (command.reveals || []).map((item) => {
@@ -160,6 +178,11 @@ export function mapDocument(styleUrl: string) {
       map.addSource('boundary', { type: 'geojson', data: empty() });
       map.addLayer({ id: 'boundary-fill', type: 'fill', source: 'boundary', paint: { 'fill-color': BOUNDARY, 'fill-opacity': 0.1 } });
       map.addLayer({ id: 'boundary-line', type: 'line', source: 'boundary', paint: { 'line-color': BOUNDARY, 'line-width': 3 } });
+      map.addSource('pickups', { type: 'geojson', data: empty() });
+      map.addLayer({ id: 'pickups-fill', type: 'fill', source: 'pickups', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.12 } });
+      map.addLayer({ id: 'pickups-line', type: 'line', source: 'pickups', paint: { 'line-color': ['get', 'color'], 'line-width': 2, 'line-dasharray': [1.2, 1] } });
+      map.addSource('pickup-points', { type: 'geojson', data: empty() });
+      map.addLayer({ id: 'pickup-points', type: 'circle', source: 'pickup-points', paint: { 'circle-radius': 7, 'circle-color': ['get', 'color'], 'circle-stroke-width': 2, 'circle-stroke-color': '#ffffff' } });
       map.addSource('reveals', { type: 'geojson', data: empty() });
       map.addLayer({ id: 'reveals-fill', type: 'fill', source: 'reveals', paint: { 'fill-color': REVEAL, 'fill-opacity': ['case', ['==', ['get', 'stale'], true], 0.08, 0.16] } });
       map.addLayer({ id: 'reveals-line', type: 'line', source: 'reveals', filter: ['!=', ['get', 'stale'], true], paint: { 'line-color': REVEAL, 'line-width': 2 } });

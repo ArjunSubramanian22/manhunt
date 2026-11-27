@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { GameError, cancelJailbreak, endGame, leaveGame, pauseGame, requestTag, resolveTag, respondTag, resumeGame, startJailbreak } from '@/api/game'
+import { GameError, activatePowerup, cancelJailbreak, collectPowerup, endGame, leaveGame, pauseGame, requestTag, resolveTag, respondTag, resumeGame, startJailbreak } from '@/api/game'
 import { Countdown } from '@/components/Countdown'
 import { Banner, Button, Sheet } from '@/components/ui'
 import { GameMap } from '@/maps/GameMap'
+import { PowerUpActivationSheet, PowerUpEffectIndicator, PowerUpInventory, powerupFeedback } from '@/components/powerups'
 import { playAlert } from '@/lib/audio'
+import { haversineMeters } from '@/lib/geo'
+import { POWERUP_META, pingScheduleLabel } from '@/lib/modifiers'
 import type { Fix } from '@/location/types'
 import type { GameState } from '@/domain'
 import { useGameStore } from '@/store/game'
@@ -33,6 +36,11 @@ export function PlayScreen({ fix, onPocket }: { fix: Fix | null; onPocket: () =>
   const [menu, setMenu] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [dockHeight, setDockHeight] = useState(148)
+  const [armOpen, setArmOpen] = useState(false)
+  const [powerPending, setPowerPending] = useState(false)
+  const [powerError, setPowerError] = useState<string | null>(null)
+  const powerKey = useRef<string | null>(null)
+  const collectKey = useRef<string | null>(null)
   const [showRole, setShowRole] = useState(() => useGameStore.getState().state?.game.phase === 'head_start')
   const [reveal] = useState(() => new Animated.Value(0))
   const previous = useRef<string | null>(null)
@@ -94,6 +102,37 @@ export function PlayScreen({ fix, onPocket }: { fix: Fix | null; onPocket: () =>
   const paused = state.game.phase === 'paused'
   const canResume = paused && (state.me.isHost || state.me.role === 'referee')
   const task = objective(state)
+  const powerupsOn = state.game.powerupsEnabled === true
+  const held = state.inventory?.kind ?? null
+  const nearestPickup = powerupsOn
+    ? (state.pickups ?? []).find((pickup) => {
+        if (!mePoint) return false
+        const runnerItem = pickup.kind !== 'expose'
+        if (runnerItem && (state.me.role !== 'runner' || state.me.status !== 'active')) return false
+        if (!runnerItem && (state.me.role !== 'hunter' || state.me.status !== 'active')) return false
+        const distance = haversineMeters(mePoint.latitude, mePoint.longitude, pickup.latitude, pickup.longitude)
+        const pad = Math.min(Math.max(mePoint.accuracy ?? 0, 0), 25)
+        return distance <= pickup.radiusM + pad
+      })
+    : undefined
+
+  async function confirmPower(action: () => Promise<typeof state>) {
+    setPowerError(null)
+    setPowerPending(true)
+    try {
+      const next = await action()
+      if (next) apply(next)
+      powerKey.current = null
+      collectKey.current = null
+      setArmOpen(false)
+      void powerupFeedback(true)
+    } catch (caught) {
+      setPowerError(caught instanceof GameError ? caught.message : 'That power-up did not activate')
+      void powerupFeedback(false)
+    } finally {
+      setPowerPending(false)
+    }
+  }
 
   return (
     <View style={styles.fill}>
@@ -109,13 +148,31 @@ export function PlayScreen({ fix, onPocket }: { fix: Fix | null; onPocket: () =>
           label: mate.ageSeconds >= 15 ? `${mate.nickname} · ${mate.ageSeconds}s` : mate.nickname,
           color: roleColor(mate.role),
         }))}
-        reveals={state.reveals.map((revealItem) => ({
-          id: revealItem.memberId,
-          latitude: revealItem.centerLat,
-          longitude: revealItem.centerLng,
-          radiusM: revealItem.radiusM,
-          label: `${revealItem.nickname} · ${revealItem.ageSeconds}s${revealItem.stale ? ' · stale' : ''}`,
-          stale: revealItem.stale,
+        reveals={[
+          ...state.reveals.map((revealItem) => ({
+            id: revealItem.memberId,
+            latitude: revealItem.centerLat,
+            longitude: revealItem.centerLng,
+            radiusM: revealItem.radiusM,
+            label: `${revealItem.source === 'expose' ? 'EXPOSE · ' : ''}${revealItem.nickname} · ${revealItem.ageSeconds}s${revealItem.stale ? ' · stale' : ''}`,
+            stale: revealItem.stale,
+          })),
+          ...(state.me.role === 'runner' ? (state.recon ?? []) : []).map((circle, index) => ({
+            id: `recon-${index}-${circle.nickname}`,
+            latitude: circle.lat,
+            longitude: circle.lng,
+            radiusM: Math.max(60, circle.radiusM),
+            label: `RECON · ${circle.nickname}`,
+            stale: true,
+          })),
+        ]}
+        pickups={(state.game.powerupsEnabled ? state.pickups ?? [] : []).map((pickup) => ({
+          id: pickup.id,
+          latitude: pickup.latitude,
+          longitude: pickup.longitude,
+          radiusM: pickup.radiusM,
+          label: `${POWERUP_META[pickup.kind].label} · ${Math.max(1, Math.ceil(pickup.remainingMs / 1000))}s`,
+          color: POWERUP_META[pickup.kind].color,
         }))}
         focusToken={focus}
         controlAnchor="bottom"
@@ -148,13 +205,19 @@ export function PlayScreen({ fix, onPocket }: { fix: Fix | null; onPocket: () =>
               {state.game.mode === 'classic' && state.stats.jailedRunners > 0 ? ` · ${state.stats.jailedRunners} JAILED` : ''}
             </Text>
             <Text style={[bodyMedium, styles.task]}>{task}</Text>
+            {state.game.pingStart && state.game.pingStart !== 'default' ? (
+              <Text style={[mono, styles.meta]}>{pingScheduleLabel(state.game).toUpperCase()}</Text>
+            ) : null}
             <Text style={[mono, styles.meta, staleFix && { color: colors.jail }]}>
               GPS {age == null ? '—' : `${age}s`}
               {accuracy != null && accuracy > 0 ? ` ±${Math.round(accuracy)}m` : ''}
-              {staleFix ? ' STALE' : ''} · PING {Math.max(0, Math.ceil(state.game.pingRemainingMs / 1000))}s
+              {staleFix ? ' STALE' : ''} · {state.game.revealsOpen === false ? 'PINGS CLOSED' : `PING ${Math.max(0, Math.ceil(state.game.pingRemainingMs / 1000))}s`}
             </Text>
           </View>
         </View>
+        {powerupsOn && (state.recon?.length ?? 0) > 0 ? (
+          <PowerUpEffectIndicator text="RECON is a 15-second snapshot. These circles do not follow the hunters." />
+        ) : null}
         {state.me.role === 'runner' && state.me.proximity === 'danger' ? (
           <View style={styles.danger} accessibilityRole="alert" accessibilityLiveRegion="assertive">
             <Text style={[display, styles.dangerTitle]}>DANGER</Text>
@@ -190,6 +253,25 @@ export function PlayScreen({ fix, onPocket }: { fix: Fix | null; onPocket: () =>
           setDockHeight((current) => (Math.abs(current - next) > 2 ? next : current))
         }}
       >
+        {powerupsOn ? (
+          <PowerUpInventory
+            kind={held}
+            usesSpent={state.inventory?.usesSpent ?? 0}
+            usesMax={state.inventory?.usesMax ?? state.game.powerupUsesMax ?? 3}
+            pending={powerPending}
+            onActivate={() => setArmOpen(true)}
+          />
+        ) : null}
+        {nearestPickup ? (
+          <Button
+            label={powerPending ? 'Collecting' : `Collect ${POWERUP_META[nearestPickup.kind].label}`}
+            onPress={() => {
+              if (!collectKey.current) collectKey.current = crypto.randomUUID()
+              void confirmPower(() => collectPowerup(state.game.code, nearestPickup.id, collectKey.current ?? crypto.randomUUID()))
+            }}
+            disabled={powerPending}
+          />
+        ) : null}
         {state.me.role === 'hunter' && state.game.phase === 'active' ? (
           <Button label="Tag" tone="hunter" size="lg" onPress={() => setTagOpen(true)} />
         ) : null}
@@ -225,6 +307,17 @@ export function PlayScreen({ fix, onPocket }: { fix: Fix | null; onPocket: () =>
           <Button label="Leave" tone="ghost" onPress={() => setMenu(true)} style={styles.flex} />
         </View>
       </View>
+      <PowerUpActivationSheet
+        visible={armOpen && Boolean(held)}
+        kind={held}
+        pending={powerPending}
+        error={powerError}
+        onClose={() => setArmOpen(false)}
+        onConfirm={() => {
+          if (!powerKey.current) powerKey.current = crypto.randomUUID()
+          void confirmPower(() => activatePowerup(state.game.code, powerKey.current ?? crypto.randomUUID()))
+        }}
+      />
       <Sheet visible={Boolean(incoming)} title="Tagged" onClose={() => undefined} dismissable={false}>
         {incoming ? (
           <View style={styles.stack}>
