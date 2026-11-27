@@ -1,0 +1,8 @@
+{
+  "iosInstallUrl": "",
+  "androidInstallUrl": "",
+  "webPlayUrl": "",
+  "deviceRegistrationUrl": "",
+  "eventLabel": "HUNT",
+  "notes": "Leave every URL empty until eas or vercel prints it. Copy that printed URL into the matching HUNT_* variable and run scripts/deployment/render-landing-config.sh. Do not invent a download link."
+}

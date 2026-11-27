@@ -1,0 +1,15 @@
+# Append to the Expo app .gitignore when that app is merged.
+# Distribution artifacts, signing material, and pulled environment files.
+
+.vercel
+*.pem
+*.mobileprovision
+*.p12
+*.p8
+*.jks
+*.keystore
+credentials.json
+.env
+.env.*
+dist-native/
+distribution/out/

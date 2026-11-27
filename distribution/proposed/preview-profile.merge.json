@@ -1,0 +1,15 @@
+{
+  "environment": "preview",
+  "channel": "preview",
+  "developmentClient": false,
+  "autoIncrement": false,
+  "credentialsSource": "remote",
+  "distribution": "internal",
+  "android": {
+    "buildType": "apk"
+  },
+  "ios": {
+    "simulator": false,
+    "buildConfiguration": "Release"
+  }
+}

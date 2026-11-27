@@ -1,0 +1,10 @@
+out/
+*.js.tmp
+landing/config.local.js
+.vercel
+*.pem
+*.mobileprovision
+*.p12
+*.p8
+*.jks
+*.keystore

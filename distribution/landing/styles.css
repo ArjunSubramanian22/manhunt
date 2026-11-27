@@ -1,0 +1,205 @@
+:root {
+  color-scheme: dark;
+  --ink: #17190f;
+  --ground: #10130c;
+  --ground-2: #1b2014;
+  --paper: #232918;
+  --line: rgba(243, 236, 214, 0.16);
+  --text: #f4f0e4;
+  --muted: #c9c2ae;
+  --cream: #f3ead4;
+  --lime: #d7e06a;
+  --amber: #e7a15c;
+  --focus: #f4f0e4;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--ground);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--text);
+  font-family: "Avenir Next", "Segoe UI", sans-serif;
+  background:
+    radial-gradient(circle at 12% -10%, rgba(215, 224, 106, 0.16), transparent 34%),
+    radial-gradient(circle at 110% 8%, rgba(231, 161, 92, 0.18), transparent 28%),
+    var(--ground);
+}
+
+main {
+  width: min(40rem, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: max(1.25rem, env(safe-area-inset-top)) 0 max(2rem, env(safe-area-inset-bottom));
+}
+
+.eyebrow {
+  margin: 0.5rem 0 0;
+  color: var(--amber);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0.2rem 0 0;
+  font-family: Palatino, "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  font-size: clamp(4.2rem, 18vw, 6.4rem);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 0.84;
+}
+
+.lede,
+.foot,
+.noscript {
+  color: var(--muted);
+  font-size: 1.02rem;
+  line-height: 1.45;
+}
+
+.lede {
+  max-width: 36rem;
+}
+
+.status {
+  margin: 1rem 0 1.25rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  background: rgba(255, 255, 255, 0.03);
+  line-height: 1.4;
+}
+
+.actions {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.action-block {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.action {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 4rem;
+  padding: 0.85rem 1rem;
+  border: 0;
+  border-radius: 1rem;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+}
+
+.action-copy {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+}
+
+.action-label {
+  font-size: 1.12rem;
+  letter-spacing: -0.02em;
+}
+
+.action-meta {
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.action-ios {
+  background: var(--cream);
+}
+
+.action-android {
+  background: var(--lime);
+}
+
+.action-web {
+  background: transparent;
+  color: var(--text);
+  box-shadow: inset 0 0 0 1.5px rgba(243, 234, 212, 0.55);
+}
+
+.action-register {
+  background: var(--amber);
+}
+
+.action:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+.action:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.hint {
+  margin: 0 0 0.35rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+
+.sheet {
+  margin-top: 1.1rem;
+  padding: 1rem 1rem 0.4rem;
+  border-radius: 1rem;
+  background: var(--paper);
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+
+ol {
+  margin: 0.55rem 0 0.8rem;
+  padding-left: 1.2rem;
+}
+
+li {
+  margin: 0.45rem 0;
+  line-height: 1.45;
+}
+
+li::marker {
+  color: var(--amber);
+  font-weight: 700;
+}
+
+.foot {
+  margin-top: 1.2rem;
+  font-size: 0.92rem;
+}
+
+@media (min-width: 720px) {
+  main {
+    padding-top: 2.5rem;
+  }
+
+  .action-label {
+    font-size: 1.2rem;
+  }
+}

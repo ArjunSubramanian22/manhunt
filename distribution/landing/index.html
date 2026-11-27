@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#14170f" />
+    <meta name="format-detection" content="telephone=no" />
+    <title>HUNT install</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">Private game install</p>
+      <h1 id="event-label">HUNT</h1>
+      <p class="lede">
+        Install the app before you arrive. iPhone uses a direct install, Android uses an APK,
+        and the browser game is there if a phone cannot install either one.
+      </p>
+      <p id="publish-status" class="status" role="status">Checking which links are published.</p>
+
+      <div class="actions">
+        <div class="action-block">
+          <a id="ios-link" class="action action-ios" hidden rel="noopener noreferrer" referrerpolicy="no-referrer">
+            <span class="action-copy">
+              <span class="action-label">Download for iPhone</span>
+              <span class="action-meta">Safari</span>
+            </span>
+          </a>
+          <button id="ios-pending" class="action action-ios" type="button" disabled>
+            <span class="action-copy">
+              <span class="action-label">Download for iPhone</span>
+              <span class="action-meta">Safari</span>
+            </span>
+          </button>
+          <p id="ios-hint" class="hint">Checking the iPhone link.</p>
+        </div>
+
+        <div class="action-block">
+          <a id="android-link" class="action action-android" hidden rel="noopener noreferrer" referrerpolicy="no-referrer">
+            <span class="action-copy">
+              <span class="action-label">Download for Android</span>
+              <span class="action-meta">APK</span>
+            </span>
+          </a>
+          <button id="android-pending" class="action action-android" type="button" disabled>
+            <span class="action-copy">
+              <span class="action-label">Download for Android</span>
+              <span class="action-meta">APK</span>
+            </span>
+          </button>
+          <p id="android-hint" class="hint">Checking the Android link.</p>
+        </div>
+
+        <div class="action-block">
+          <a id="web-link" class="action action-web" hidden rel="noopener noreferrer" referrerpolicy="no-referrer">
+            <span class="action-copy">
+              <span class="action-label">Play in Browser</span>
+              <span class="action-meta">Web</span>
+            </span>
+          </a>
+          <button id="web-pending" class="action action-web" type="button" disabled>
+            <span class="action-copy">
+              <span class="action-label">Play in Browser</span>
+              <span class="action-meta">Web</span>
+            </span>
+          </button>
+          <p id="web-hint" class="hint">Checking the browser link.</p>
+        </div>
+
+        <div class="action-block">
+          <a id="register-link" class="action action-register" hidden rel="noopener noreferrer" referrerpolicy="no-referrer">
+            <span class="action-copy">
+              <span class="action-label">Register this iPhone</span>
+              <span class="action-meta">Profile</span>
+            </span>
+          </a>
+          <button id="register-pending" class="action action-register" type="button" disabled>
+            <span class="action-copy">
+              <span class="action-label">Register this iPhone</span>
+              <span class="action-meta">Profile</span>
+            </span>
+          </button>
+          <p id="register-hint" class="hint">Checking the registration link.</p>
+        </div>
+      </div>
+
+      <noscript>
+        <p class="noscript">JavaScript is off, so the download buttons stay disabled. The steps below still apply once the organizer sends the links.</p>
+      </noscript>
+
+      <section class="sheet" aria-labelledby="iphone-steps">
+        <h2 id="iphone-steps">iPhone</h2>
+        <ol>
+          <li>Open this page in Safari. Other browsers on iPhone cannot install the app.</li>
+          <li>Tap Register this iPhone. Download the profile, open Settings, tap Profile Downloaded, and install it. Do this on the phone you will play with.</li>
+          <li>When Download for iPhone switches on, tap it and confirm the install. A phone registered after the build was signed needs a new link from the organizer.</li>
+          <li>Open Settings, then General, then VPN &amp; Device Management. On older iOS the row is named Profiles &amp; Device Management. Trust the developer certificate.</li>
+          <li>Open HUNT and allow location. Choose Allow While Using App. If iOS later offers Always Allow, choose that so the match can continue with the phone locked. Leave Low Power Mode off.</li>
+        </ol>
+      </section>
+
+      <section class="sheet" aria-labelledby="android-steps">
+        <h2 id="android-steps">Android</h2>
+        <ol>
+          <li>Tap Download for Android and open the APK.</li>
+          <li>If Android blocks the file, allow installs from the browser you used, then open the APK again.</li>
+          <li>If Play Protect warns about the file, continue the install. This APK is signed for this game and is not in the Play Store.</li>
+          <li>Open HUNT. Allow precise location, then Allow all the time, and allow notifications. Leave the location notification in place so tracking continues with the phone locked.</li>
+        </ol>
+      </section>
+
+      <section class="sheet" aria-labelledby="browser-steps">
+        <h2 id="browser-steps">Browser</h2>
+        <ol>
+          <li>Tap Play in Browser and allow location when the site asks.</li>
+          <li>The browser can see you only while that tab is open and the screen is on. Use the installed app for the match when you have it.</li>
+        </ol>
+      </section>
+
+      <p class="foot">
+        Direct install for a private game. An iPhone can install only after that phone is included in the signed build.
+      </p>
+    </main>
+    <script src="./config.js"></script>
+    <script src="./install.js"></script>
+  </body>
+</html>
