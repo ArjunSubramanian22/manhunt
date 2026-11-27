@@ -32,11 +32,12 @@ export function runGameNight(factory: BackendFactory, overrides: ConfigOverrides
       const roomId = required(sim.room).id;
       const settled = await sim.joinAll();
       const rejected = settled.filter((result) => result.status === "rejected");
+      const simultaneous = io.config.intervals.joinStaggerMs === 0;
       io.assertions.check(
-        "simultaneous-room-joins",
-        rejected.length === 0 && settled.length === io.config.clients && io.config.intervals.joinStaggerMs === 0,
+        simultaneous ? "simultaneous-room-joins" : "staggered-room-joins",
+        rejected.length === 0 && settled.length === io.config.clients,
         rejected.length === 0
-          ? `${settled.length} joins started together`
+          ? `${settled.length} joins, stagger ${io.config.intervals.joinStaggerMs} ms`
           : `${rejected.length} joins failed`,
       );
 

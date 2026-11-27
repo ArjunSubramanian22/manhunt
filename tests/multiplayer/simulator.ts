@@ -19,11 +19,12 @@ export class SimulatedClient {
   readonly route: RouteSample[];
   private key = 0;
 
-  constructor(
-    readonly spec: ClientSpec,
-    private readonly io: ScenarioIO,
-    route: RouteSample[],
-  ) {
+  readonly spec: ClientSpec;
+  private readonly io: ScenarioIO;
+
+  constructor(spec: ClientSpec, io: ScenarioIO, route: RouteSample[]) {
+    this.spec = spec;
+    this.io = io;
     this.route = route;
   }
 
@@ -187,8 +188,10 @@ export class SimulatedClient {
 export class ConcurrentSimulator {
   readonly clients: SimulatedClient[];
   room?: Room;
+  private readonly io: ScenarioIO;
 
-  constructor(private readonly io: ScenarioIO) {
+  constructor(io: ScenarioIO) {
+    this.io = io;
     const specs = rosterFromConfig(io.config);
     this.clients = specs.map((spec, index) => {
       const speed = spec.role === "hunter" ? io.config.speeds.hunterMps : io.config.speeds.runnerMps;
@@ -271,7 +274,7 @@ export class ConcurrentSimulator {
 }
 
 async function runAll(
-  tasks: Array<() => Promise<unknown>>,
+  tasks: (() => Promise<unknown>)[],
   staggerMs: number,
   wait: (ms: number) => Promise<void>,
 ): Promise<void> {

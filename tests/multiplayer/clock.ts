@@ -5,7 +5,11 @@ export interface Clock {
 
 /** Deterministic clock. Time moves only when the harness advances it. */
 export class VirtualClock implements Clock {
-  constructor(private current: number) {}
+  private current: number;
+
+  constructor(current: number) {
+    this.current = current;
+  }
 
   now(): number {
     return this.current;

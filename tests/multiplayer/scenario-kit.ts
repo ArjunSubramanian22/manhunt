@@ -1,9 +1,8 @@
 import type { AdapterContext, BackendFactory } from "./adapter";
 import { AssertionRecorder } from "./assertions";
 import { VirtualClock, delay } from "./clock";
-import type { SimulationConfig } from "./config";
+import type { ConfigOverrides, SimulationConfig } from "./config";
 import { isManhuntError, type ErrorCode } from "./errors";
-import { createMemoryBackend } from "./memory-backend";
 import { MeasuredBackend } from "./measured";
 import { Metrics } from "./metrics";
 import type { ScenarioResult } from "./report";
@@ -139,6 +138,13 @@ export function crashedScenario(name: string, error: unknown, durationMs: number
   };
 }
 
+let harnessOverrides: ConfigOverrides = {};
+
+/** The latency budget from the CLI applies to every scenario. Profiles keep their own rosters and durations. */
+export function setHarnessOverrides(overrides: ConfigOverrides): void {
+  harnessOverrides = overrides;
+}
+
 export async function withScenario(
   name: string,
   config: SimulationConfig,
@@ -148,7 +154,7 @@ export async function withScenario(
 ): Promise<ScenarioResult> {
   const started = performance.now();
   try {
-    const io = await createScenarioIO(config, factory);
+    const io = await createScenarioIO(applyLatencyBudget(config), factory);
     await fn(io);
     return finalizeScenario(name, io, started, notes);
   } catch (error) {
@@ -156,8 +162,12 @@ export async function withScenario(
   }
 }
 
-export function memoryFactory(): BackendFactory {
-  return (ctx) => createMemoryBackend(ctx);
+function applyLatencyBudget(config: SimulationConfig): SimulationConfig {
+  if (!harnessOverrides.thresholds) return config;
+  return {
+    ...config,
+    thresholds: { ...config.thresholds, ...harnessOverrides.thresholds },
+  };
 }
 
 export async function signIn(

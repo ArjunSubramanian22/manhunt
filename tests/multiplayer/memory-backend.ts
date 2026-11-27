@@ -1,11 +1,11 @@
 import type { AdapterContext, ManhuntBackend } from "./adapter";
 import type { Clock } from "./clock";
-import type { GameRules } from "./types";
 import { fail } from "./errors";
 import { haversineMeters, mulberry32 } from "./gps";
 import { KeyedMutex } from "./mutex";
 import type {
   AssignRoleInput,
+  GameRules,
   AuthSession,
   AuthenticateInput,
   CreateRoomInput,
@@ -130,10 +130,12 @@ export class MemoryBackend implements ManhuntBackend {
   private readonly codes = new Map<string, string>();
   private readonly buckets = new Map<string, TokenBucket>();
 
-  constructor(
-    private readonly clock: Clock,
-    private readonly ctx: AdapterContext,
-  ) {
+  private readonly clock: Clock;
+  private readonly ctx: AdapterContext;
+
+  constructor(clock: Clock, ctx: AdapterContext) {
+    this.clock = clock;
+    this.ctx = ctx;
     this.random = mulberry32(ctx.config.seed);
   }
 

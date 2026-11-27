@@ -37,12 +37,13 @@ type Expected = ErrorCode[];
  */
 export class MeasuredBackend implements ManhuntBackend {
   readonly clockControl: ClockControl;
+  readonly raw: ManhuntBackend;
+  private readonly metrics: Metrics;
 
-  constructor(
-    readonly raw: ManhuntBackend,
-    private readonly metrics: Metrics,
-  ) {
+  constructor(raw: ManhuntBackend, metrics: Metrics) {
+    this.raw = raw;
     this.clockControl = raw.clockControl;
+    this.metrics = metrics;
   }
 
   time<T>(operation: string, expected: Expected, fn: () => Promise<T>): Promise<T> {
