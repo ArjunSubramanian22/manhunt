@@ -1,5 +1,24 @@
 import type { ExpoConfig } from 'expo/config'
 
+function publicClientKey(...candidates: Array<string | undefined>) {
+  for (const candidate of candidates) {
+    const value = candidate?.trim() ?? ''
+    if (!value || value.startsWith('sb_secret_')) continue
+    if (value.startsWith('eyJ')) {
+      try {
+        const segment = value.split('.')[1] ?? ''
+        const padded = segment.replace(/-/g, '+').replace(/_/g, '/')
+        const payload = JSON.parse(Buffer.from(padded, 'base64url').toString()) as { role?: string }
+        if (payload.role === 'service_role') continue
+      } catch {
+        return value
+      }
+    }
+    return value
+  }
+  return ''
+}
+
 const easProjectId = process.env.EAS_PROJECT_ID ?? ''
 
 const locationMessage =
@@ -86,8 +105,12 @@ const config: ExpoConfig = {
   },
   extra: {
     eas: { projectId: easProjectId },
-    supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',
-    supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',
+    supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '',
+    supabaseAnonKey: publicClientKey(
+      process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+      process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    ),
     appUrl: process.env.EXPO_PUBLIC_APP_URL ?? '',
     mapStyleUrl:
       process.env.EXPO_PUBLIC_MAP_STYLE_URL ??

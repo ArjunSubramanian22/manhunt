@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { Radar } from '@/components/Radar'
 import { Button, Screen, Spinner } from '@/components/ui'
-import { isConfigured } from '@/env'
+import { isConfigured, supabaseKeyError } from '@/env'
 import { listMyGames } from '@/api/game'
 import { useAuth } from '@/auth/AuthProvider'
 import { body, colors, display } from '@/theme'
@@ -31,7 +31,8 @@ export function HomeScreen() {
       {!isConfigured() ? (
         <View style={styles.stack}>
           <Text style={styles.copy}>
-            Add your Supabase URL and anon key, run the SQL migrations, then deploy. Anonymous sign-in has to be turned on. No account screen is shown to players.
+            {supabaseKeyError ||
+              'Add your Supabase URL and publishable key, run the SQL migrations, then deploy. Anonymous sign-in has to be turned on. No account screen is shown to players.'}
           </Text>
           <Button label="How to play" tone="ghost" onPress={() => router.push('/how-to-play')} />
         </View>

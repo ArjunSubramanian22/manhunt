@@ -14,7 +14,9 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check:env": "node scripts/check-env.mjs",
+    "check:env": "node --experimental-strip-types scripts/check-env.mjs",
+    "check:supabase": "node --experimental-strip-types scripts/check-supabase.mjs",
+    "migrations:prepare": "node scripts/prepare-migrations.mjs",
     "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {

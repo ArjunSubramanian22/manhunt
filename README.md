@@ -6,15 +6,11 @@ HUNT is a phone-based outdoor manhunt game. iOS, Android, and the browser join t
 
 1. Create a Supabase project.
 2. In Authentication → Sign In / Providers, turn on **Anonymous sign-ins**.
-3. In the SQL editor, run these files in order:
-   - `supabase/migrations/0001_schema.sql`
-   - `supabase/migrations/0002_engine.sql`
-   - `supabase/migrations/0003_api.sql`
-   - `supabase/migrations/0004_security.sql`
-4. Copy the project URL and the **anon** key. Do not put the service-role key in the app or on Vercel.
+3. In the SQL editor, run `supabase/deploy.sql` once. It is `0001_schema.sql` through `0004_security.sql` in order.
+4. Copy the project URL and the **publishable** key. Do not put a secret or service-role key in the app or on Vercel.
 5. Create `.env` from `.env.example` and set:
    - `EXPO_PUBLIC_SUPABASE_URL`
-   - `EXPO_PUBLIC_SUPABASE_ANON_KEY`
+   - `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
    - `EXPO_PUBLIC_APP_URL` to the HTTPS Vercel address
 6. Deploy the web app, then build the native apps with that same URL baked in.
 
