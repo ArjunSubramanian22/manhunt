@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { setPresence, pauseGame } from '@/api/game'
-import { Banner, Screen, Spinner } from '@/components/ui'
+import { Banner, Screen, Skeleton, Spinner } from '@/components/ui'
 import { useGameLocation } from '@/location/useGameLocation'
 import { activateKeepAwakeAsync } from 'expo-keep-awake'
 import { useGameStore } from '@/store/game'
@@ -22,7 +22,7 @@ export function GameScreen({ code }: { code: string }) {
   const location = useGameLocation(code, tracking)
 
   useEffect(() => {
-    void activateKeepAwakeAsync()
+    void activateKeepAwakeAsync().catch(() => undefined)
   }, [])
   useEffect(() => start(code), [code, start])
   useEffect(() => {
@@ -32,7 +32,11 @@ export function GameScreen({ code }: { code: string }) {
 
   if (!state) {
     return (
-      <Screen style={{ alignItems: 'center', justifyContent: 'center', gap: 16 }}>
+      <Screen style={{ padding: 22, gap: 14, justifyContent: 'center' }}>
+        <Skeleton width={120} />
+        <Skeleton height={64} width={240} />
+        <Skeleton height={52} />
+        <Skeleton height={52} />
         <Spinner />
         {error ? <Banner text={error} /> : null}
       </Screen>
@@ -43,6 +47,7 @@ export function GameScreen({ code }: { code: string }) {
   if (pocket && running) {
     return (
       <PocketScreen
+        fix={location.fix}
         onMap={() => setPocket(false)}
         onPause={() => {
           void pauseGame(code, 'safety').then(apply).catch(() => undefined)

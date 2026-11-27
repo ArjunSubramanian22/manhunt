@@ -1,7 +1,8 @@
+import { Text } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import { GameScreen } from '@/screens/GameScreen'
 import { Screen } from '@/components/ui'
-import { Text } from 'react-native'
+import { body } from '@/theme'
 
 export default function GameRoute() {
   const params = useLocalSearchParams<{ code?: string }>()
@@ -9,7 +10,7 @@ export default function GameRoute() {
   if (!code) {
     return (
       <Screen>
-        <Text style={{ color: '#F5F7FA' }}>Missing game code.</Text>
+        <Text style={[body, { padding: 22 }]}>Missing game code.</Text>
       </Screen>
     )
   }

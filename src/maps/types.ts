@@ -25,4 +25,11 @@ export type GameMapProps = {
   focusToken?: number
   /** When false, streets stay visible and no boundary or jail is drawn yet. */
   showArena?: boolean
+  /** Clears space above the map controls or under the status bar. */
+  chromeInsetTop?: number
+  /** Lifts attribution above a dock or tool bar. */
+  chromeInsetBottom?: number
+  /** Compass and zoom sit above the dock, or under the status bar on setup. */
+  controlAnchor?: 'top' | 'bottom'
+  onRecenter?: () => void
 }

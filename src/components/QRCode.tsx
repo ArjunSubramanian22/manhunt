@@ -13,7 +13,7 @@ export function QRCodeView({ value, size = 180 }: { value: string; size?: number
     }
   }
   return (
-    <View style={{ width: size, height: size, backgroundColor: colors.text, padding: 8, borderRadius: 12 }}>
+    <View style={{ width: size, height: size, backgroundColor: colors.text, padding: 8 }}>
       <View style={{ flex: 1 }}>
         {cells.map((item) => (
           <View

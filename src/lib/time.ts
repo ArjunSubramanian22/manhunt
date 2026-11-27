@@ -28,3 +28,12 @@ export function formatClock(ms: number): string {
   if (hours > 0) return `${String(hours).padStart(2, '0')}:${mm}:${ss}`
   return `${mm}:${ss}`
 }
+
+export function formatSpan(seconds: number): string {
+  const safe = Math.max(0, Math.round(seconds))
+  const minutes = Math.floor(safe / 60)
+  const rest = safe % 60
+  if (minutes <= 0) return `${rest}s`
+  if (rest === 0) return `${minutes} min`
+  return `${minutes}m ${rest}s`
+}

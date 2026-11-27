@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Text, type TextStyle } from 'react-native'
 import { formatClock, remainingMs } from '@/lib/time'
-import { display } from '@/theme'
+import { mono } from '@/theme'
 
 export function Countdown({
   endsAt,
@@ -35,7 +35,7 @@ export function Countdown({
     if (ms > 1000) fired.current = false
   }, [ms, frozen, endsAt, onElapsed])
   return (
-    <Text style={[display, { color, fontVariant: ['tabular-nums'], fontSize: 76, letterSpacing: -1 }, style]} maxFontSizeMultiplier={1.3}>
+    <Text style={[mono, { color, fontSize: 56, letterSpacing: 0 }, style]} maxFontSizeMultiplier={1.25}>
       {formatClock(ms)}
     </Text>
   )

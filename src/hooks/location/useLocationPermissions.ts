@@ -45,6 +45,8 @@ export function useLocationPermissions(service: LocationTrackingService): Locati
   );
 
   useEffect(() => {
+    // Permission state has to be read from the platform after mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- refresh writes that snapshot
     void refresh();
   }, [refresh]);
 

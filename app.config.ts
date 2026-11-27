@@ -32,7 +32,7 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'dark',
-  backgroundColor: '#090D12',
+  backgroundColor: '#090B0E',
   ios: {
     bundleIdentifier: 'com.huntgame.play',
     supportsTablet: true,
@@ -46,10 +46,10 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'com.huntgame.play',
-    backgroundColor: '#090D12',
+    backgroundColor: '#090B0E',
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
-      backgroundColor: '#090D12',
+      backgroundColor: '#090B0E',
     },
     permissions: [
       'ACCESS_COARSE_LOCATION',
@@ -65,7 +65,7 @@ const config: ExpoConfig = {
   web: {
     output: 'single',
     favicon: './assets/favicon.png',
-    backgroundColor: '#090D12',
+    backgroundColor: '#090B0E',
   },
   plugins: [
     'expo-router',
@@ -75,7 +75,7 @@ const config: ExpoConfig = {
     [
       'expo-splash-screen',
       {
-        backgroundColor: '#090D12',
+        backgroundColor: '#090B0E',
         image: './assets/splash-icon.png',
         imageWidth: 180,
       },
@@ -96,7 +96,7 @@ const config: ExpoConfig = {
     [
       'expo-notifications',
       {
-        color: '#FF6534',
+        color: '#FF5C35',
       },
     ],
   ],

@@ -1,50 +1,67 @@
 import { useEffect } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated'
+import Svg, { Circle, Line } from 'react-native-svg'
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated'
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
 import { colors } from '@/theme'
 
 export function Radar({ size = 280 }: { size?: number }) {
-  const spin = useSharedValue(0)
+  const reduced = usePrefersReducedMotion()
+  const spin = useSharedValue(reduced ? 32 : 0)
   useEffect(() => {
-    spin.value = withRepeat(withTiming(360, { duration: 4200, easing: Easing.linear }), -1)
-  }, [spin])
+    if (reduced) {
+      cancelAnimation(spin)
+      spin.value = 32
+      return
+    }
+    spin.value = withRepeat(withTiming(360, { duration: 7200, easing: Easing.linear }), -1, false)
+    return () => cancelAnimation(spin)
+  }, [reduced, spin])
   const sweep = useAnimatedStyle(() => ({ transform: [{ rotate: `${spin.value}deg` }] }))
   const ring = size / 2
   return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      {[0.95, 0.68, 0.42].map((scale) => (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ width: size, height: size }}
+    >
+      <Svg width={size} height={size}>
+        {[0.9, 0.64, 0.38].map((scale) => (
+          <Circle
+            key={scale}
+            cx={ring}
+            cy={ring}
+            r={(size * scale) / 2}
+            stroke="rgba(147,160,174,0.45)"
+            strokeWidth={1}
+            fill="none"
+          />
+        ))}
+        <Line x1={ring} y1={10} x2={ring} y2={size - 10} stroke="rgba(245,247,250,0.14)" strokeWidth={1} />
+        <Line x1={10} y1={ring} x2={size - 10} y2={ring} stroke="rgba(245,247,250,0.14)" strokeWidth={1} />
+      </Svg>
+      <Animated.View pointerEvents="none" style={[styles.sweep, { width: size, height: size }, sweep]}>
         <View
-          key={scale}
           style={{
             position: 'absolute',
-            width: size * scale,
-            height: size * scale,
-            borderRadius: ring,
-            borderWidth: 1,
-            borderColor: 'rgba(39,217,231,0.35)',
+            left: ring,
+            top: 0,
+            width: ring,
+            height: ring,
+            backgroundColor: 'rgba(255,92,53,0.2)',
+            borderTopRightRadius: ring,
           }}
         />
-      ))}
-      <View style={[styles.cross, { width: size, height: 1 }]} />
-      <View style={[styles.cross, { width: 1, height: size }]} />
-      <Animated.View style={[styles.sweep, { width: ring, height: ring, borderTopRightRadius: ring }, sweep]} />
-      <View style={styles.core} />
+      </Animated.View>
+      <View style={[styles.blip, { top: size * 0.28, left: size * 0.67, backgroundColor: colors.runner }]} />
+      <View style={[styles.blip, { top: size * 0.6, left: size * 0.3, backgroundColor: colors.hunter }]} />
+      <View style={[styles.core, { left: ring - 4, top: ring - 4 }]} />
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  cross: { position: 'absolute', backgroundColor: 'rgba(245,247,250,0.08)' },
-  sweep: {
-    position: 'absolute',
-    backgroundColor: 'rgba(255,101,52,0.28)',
-    top: '0%',
-    left: '50%',
-  },
-  core: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: colors.primary,
-  },
+  sweep: { position: 'absolute', left: 0, top: 0 },
+  blip: { position: 'absolute', width: 7, height: 7, borderRadius: 1 },
+  core: { position: 'absolute', width: 8, height: 8, borderRadius: 2, backgroundColor: colors.primary },
 })

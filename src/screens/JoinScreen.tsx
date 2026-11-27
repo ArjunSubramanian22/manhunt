@@ -1,19 +1,22 @@
 import { useEffect, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { GameError, joinGame } from '@/api/game'
-import { Button, Field, Screen } from '@/components/ui'
-import { AVATARS } from '@/domain'
+import { AvatarPicker } from '@/components/AvatarPicker'
+import { CodeInput } from '@/components/CodeInput'
+import { Banner, Button, CheckRow, Field, NavButton, Screen, SectionLabel, Spinner } from '@/components/ui'
 import { SAFETY_RULES } from '@/content/rules'
 import { ensureForeground } from '@/location/service'
 import { usePreferences } from '@/store/preferences'
-import { body, colors, display } from '@/theme'
+import { useViewport } from '@/hooks/useViewport'
+import { body, bodyMedium, colors, display, mono, space } from '@/theme'
 
 export function JoinScreen() {
   const router = useRouter()
   const params = useLocalSearchParams<{ code?: string }>()
   const prefs = usePreferences()
-  const [code, setCode] = useState(typeof params.code === 'string' ? params.code.toUpperCase() : '')
+  const { wide } = useViewport()
+  const [code, setCode] = useState(typeof params.code === 'string' ? sanitize(params.code) : '')
   const [nickname, setNickname] = useState<string | null>(null)
   const [avatar, setAvatar] = useState<string | null>(null)
   const [agree, setAgree] = useState(false)
@@ -21,9 +24,13 @@ export function JoinScreen() {
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [attempted, setAttempted] = useState(false)
 
   const nicknameValue = nickname ?? prefs.nickname
   const avatarValue = avatar ?? (prefs.avatar || 'wolf')
+  const codeError = (attempted || code.length > 0) && code.length !== 6 ? 'Enter the 6-character room code.' : null
+  const nameError = (attempted || nicknameValue.length > 0) && nicknameValue.trim().length < 2 ? 'Use at least 2 characters.' : null
+  const ready = agree && nicknameValue.trim().length >= 2 && code.length === 6 && !busy
 
   async function requestLocation() {
     const result = await ensureForeground()
@@ -31,6 +38,8 @@ export function JoinScreen() {
   }
 
   async function submit() {
+    setAttempted(true)
+    if (!ready) return
     setBusy(true)
     setError(null)
     try {
@@ -62,49 +71,79 @@ export function JoinScreen() {
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={[display, styles.title]}>Join</Text>
-        <Field label="Game code" value={code} onChangeText={(value) => setCode(value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))} autoCapitalize="characters" placeholder="ABC123" />
-        <Field label="Nickname" value={nicknameValue} onChangeText={setNickname} placeholder="Call sign" />
-        <View style={styles.avatars}>
-          {AVATARS.map((item) => (
-            <Pressable key={item} onPress={() => setAvatar(item)} style={[styles.chip, avatarValue === item && styles.chipOn]}>
-              <Text style={[display, { color: avatarValue === item ? '#090D12' : colors.text }]}>{item}</Text>
-            </Pressable>
-          ))}
-        </View>
-        <Text style={styles.copy}>
-          Precise location is used for the boundary, proximity bands, and approximate hunter pings. It is stored only for this game and deleted within 24 hours. Other players do not receive your live coordinates.
-        </Text>
-        {SAFETY_RULES.slice(0, 3).map((rule) => (
-          <Text key={rule} style={styles.rule}>
-            {rule}
-          </Text>
-        ))}
-        <Pressable onPress={() => setAgree((value) => !value)} style={styles.check}>
-          <View style={[styles.box, agree && styles.boxOn]} />
-          <Text style={styles.copy}>I agree to the boundary and the safety rules.</Text>
-        </Pressable>
-        <Button label={location} tone="ghost" onPress={() => void requestLocation()} />
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-        {pending ? <Text style={styles.copy}>{pending}</Text> : null}
-        <Button label={busy ? 'Joining' : 'Enter lobby'} onPress={() => void submit()} disabled={!agree || nicknameValue.trim().length < 2 || code.trim().length !== 6 || busy} />
-        <Button label="Back" tone="ghost" onPress={() => router.back()} />
-      </ScrollView>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={[styles.content, wide && styles.contentWide]} keyboardShouldPersistTaps="handled">
+          <NavButton label="Back" onPress={() => router.back()} />
+          <Text style={styles.kicker}>MATCH ENTRY</Text>
+          <Text style={[display, styles.title]}>Join a game</Text>
+          <Text style={styles.lead}>Enter the room code from your host. You will land in the lobby, not in the hunt.</Text>
+
+          <View style={styles.block}>
+            <SectionLabel index="01" title="Room code" hint="Six letters or numbers. Paste the whole code." />
+            <CodeInput value={code} onChange={setCode} autoFocus={!code} />
+            <Text style={[mono, styles.codeMeta]}>{code.length}/6</Text>
+            {codeError ? <Text style={styles.error}>{codeError}</Text> : null}
+          </View>
+
+          <View style={styles.block}>
+            <SectionLabel index="02" title="Call sign" />
+            <Field
+              label="Nickname"
+              value={nicknameValue}
+              onChangeText={setNickname}
+              placeholder="Your name in the lobby"
+              error={nameError}
+              autoCapitalize="words"
+            />
+            <Text style={styles.kicker}>Avatar</Text>
+            <AvatarPicker value={avatarValue} onChange={setAvatar} />
+          </View>
+
+          <View style={styles.block}>
+            <SectionLabel index="03" title="Before you enter" />
+            <Text style={styles.copy}>
+              Precise location is used for the boundary, proximity bands, and approximate hunter pings. It is stored only for this game and deleted within 24 hours. Other players do not receive your live coordinates.
+            </Text>
+            {SAFETY_RULES.map((rule) => (
+              <Text key={rule} style={styles.rule}>
+                {rule}
+              </Text>
+            ))}
+            <Text style={[mono, styles.codeMeta]}>LOCATION · {location.toUpperCase()}</Text>
+            <Button label="Check location" tone="secondary" onPress={() => void requestLocation()} />
+            <CheckRow label="I agree to the boundary and the safety rules." checked={agree} onPress={() => setAgree((value) => !value)} />
+            {attempted && !agree ? <Text style={styles.error}>Agree to the safety rules to join.</Text> : null}
+          </View>
+
+          {error ? <Banner text={error} /> : null}
+          {pending ? (
+            <View style={styles.pending}>
+              <Text style={[display, { fontSize: 28 }]}>Waiting for the host</Text>
+              <Text style={styles.copy}>{pending}</Text>
+              <Spinner />
+            </View>
+          ) : null}
+          <Button label={busy ? 'Joining' : 'Join match'} size="lg" onPress={() => void submit()} disabled={!ready} />
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Screen>
   )
 }
 
+function sanitize(value: string) {
+  return value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)
+}
+
 const styles = StyleSheet.create({
-  content: { padding: 22, gap: 14, paddingBottom: 40 },
-  title: { fontSize: 52 },
-  avatars: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 12, minHeight: 44, justifyContent: 'center', borderRadius: 12, backgroundColor: colors.surface },
-  chipOn: { backgroundColor: colors.runner },
-  copy: { ...body, color: colors.text, fontSize: 15, lineHeight: 22, flex: 1 },
+  content: { paddingHorizontal: 20, paddingBottom: 36, gap: space.lg, width: '100%', maxWidth: 640, alignSelf: 'center' },
+  contentWide: { paddingTop: 12, paddingHorizontal: 28 },
+  kicker: { ...mono, color: colors.primary, fontSize: 12, letterSpacing: 1.8 },
+  title: { fontSize: 48, lineHeight: 50 },
+  lead: { ...body, color: colors.muted, fontSize: 16, lineHeight: 23, marginTop: -8 },
+  block: { gap: 10 },
+  codeMeta: { color: colors.muted, fontSize: 12, letterSpacing: 1.2 },
+  copy: { ...body, color: colors.text, fontSize: 15, lineHeight: 22 },
   rule: { ...body, color: colors.muted, fontSize: 14, lineHeight: 20 },
-  check: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  box: { width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: colors.primary },
-  boxOn: { backgroundColor: colors.primary },
-  error: { ...body, color: colors.hunter },
+  error: { ...bodyMedium, color: colors.hunter, fontSize: 13 },
+  pending: { gap: 10, borderWidth: 1, borderColor: colors.line, padding: 16, backgroundColor: colors.surface },
 })

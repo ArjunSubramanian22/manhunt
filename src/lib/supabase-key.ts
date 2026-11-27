@@ -21,7 +21,7 @@ export function isSecretSupabaseKey(value: string): boolean {
 }
 
 /** First candidate that is present and is not a secret key. */
-export function publicSupabaseKey(...candidates: Array<string | undefined>): string {
+export function publicSupabaseKey(...candidates: (string | undefined)[]): string {
   for (const candidate of candidates) {
     const value = candidate?.trim() ?? ''
     if (!value || isSecretSupabaseKey(value)) continue
