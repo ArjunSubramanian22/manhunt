@@ -2,6 +2,7 @@ node_modules/
 .expo/
 dist/
 web-build/
+distribution/out/
 coverage/
 .vercel/
 .DS_Store

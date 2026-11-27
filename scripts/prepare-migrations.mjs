@@ -9,6 +9,7 @@ export const MIGRATION_FILES = [
   '0002_engine.sql',
   '0003_api.sql',
   '0004_security.sql',
+  '0005_members_rls.sql',
 ]
 
 export function readMigrations() {
@@ -78,5 +79,5 @@ if (isMain) {
   writeFileSync(destination, deploySql())
   await applyMigrationsLocally()
   console.log('Wrote supabase/deploy.sql')
-  console.log('Applied 0001_schema.sql, 0002_engine.sql, 0003_api.sql, and 0004_security.sql on a local Postgres check.')
+  console.log(`Checked ${MIGRATION_FILES.join(', ')} on an empty local database. The live Supabase project was not changed.`)
 }

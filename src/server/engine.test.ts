@@ -145,7 +145,7 @@ beforeAll(async () => {
     grant usage on schema auth to authenticated, anon, public;
     grant execute on function auth.uid() to authenticated, anon, public;
   `)
-  for (const file of ['0001_schema.sql', '0002_engine.sql', '0003_api.sql', '0004_security.sql']) {
+  for (const file of ['0001_schema.sql', '0002_engine.sql', '0003_api.sql', '0004_security.sql', '0005_members_rls.sql']) {
     await exec(readFileSync(path.join(ROOT, 'supabase/migrations', file), 'utf8'))
   }
   await exec(`insert into auth.users (id) values ('${A}'), ('${B}'), ('${C}'), ('${D}')`)
@@ -373,5 +373,45 @@ describe('authoritative hunt engine', () => {
     const alex = rematch.members.find((member) => member.nickname === 'Alex')
     expect(alex?.role).toBe('runner')
     expect(rematch.members.filter((member) => member.role === 'hunter')).toHaveLength(1)
+  })
+
+  it('reads the roster and the other room without recursive policies', async () => {
+    await at('2026-06-01T20:00:00Z')
+    await asUser(A)
+    const created = await createGame()
+    const gameId = created.game.id
+    await asUser(B)
+    await joinCode(created.game.code, 'Blair', 'fox')
+    await asUser(A)
+    const roster = await db.query<{ nickname: string }>(
+      `select nickname from public.game_members where game_id = '${gameId}' order by nickname`,
+    )
+    expect(roster.rows.map((row) => row.nickname)).toEqual(['Alex', 'Blair'])
+    await db.query(`select id from public.games`)
+    await db.query(`select id from public.game_members`)
+    await one(`select public.start_game(p_code => '${created.game.code}') as result`)
+    await at('2026-06-01T20:00:05Z')
+    await asUser(B)
+    await locate(created.game.code, 42.12, -88, '2026-06-01T20:00:05Z')
+    await at('2026-06-01T20:00:30Z')
+    await asUser(A)
+    const pinged = parseState(await one(`select public.get_game_state(p_code => '${created.game.code}') as result`))
+    expect(pinged.reveals.length).toBeGreaterThan(0)
+    const hunterPings = await db.query(`select id from public.ping_reveals where game_id = '${gameId}'`)
+    expect(hunterPings.rows.length).toBeGreaterThan(0)
+    await asUser(B)
+    const visibleGame = await db.query<{ id: string }>(`select id from public.games where id = '${gameId}'`)
+    expect(visibleGame.rows).toHaveLength(1)
+    const runnerPings = await db.query(`select id from public.ping_reveals where game_id = '${gameId}'`)
+    expect(runnerPings.rows).toHaveLength(0)
+
+    await asUser(C)
+    const other = await createGame()
+    await asUser(A)
+    const foreignGame = await db.query(`select id from public.games where id = '${other.game.id}'`)
+    const foreignMembers = await db.query(`select id from public.game_members where game_id = '${other.game.id}'`)
+    expect(foreignGame.rows).toHaveLength(0)
+    expect(foreignMembers.rows).toHaveLength(0)
+    await expect(one(`select public.get_game_state(p_code => '${other.game.code}') as result`)).rejects.toThrow(/not in this game/i)
   })
 })

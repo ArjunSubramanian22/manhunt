@@ -3,11 +3,10 @@
   "buildCommand": "npx expo export --platform web",
   "outputDirectory": "dist",
   "framework": null,
-  "cleanUrls": true,
   "rewrites": [
     {
-      "source": "/:path*",
-      "destination": "/"
+      "source": "/((?!_expo/|assets/|favicon.ico).*)",
+      "destination": "/index.html"
     }
   ]
 }
