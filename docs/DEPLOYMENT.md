@@ -62,7 +62,7 @@ npx --yes eas-cli@latest env:set preview \
   --visibility plaintext
 ```
 
-`EXPO_PUBLIC_MAP_STYLE_URL` is optional. The app config already falls back to the CARTO Dark Matter style.
+`EXPO_PUBLIC_MAP_STYLE_URL` is optional. The app config already falls back to OpenFreeMap Bright.
 
 ## Register iPhones
 
@@ -352,7 +352,7 @@ Set these in the shell. Copy names from `distribution/env.example`. Do not commi
 | `EXPO_PUBLIC_SUPABASE_URL` | Supabase project URL. EAS `preview`, and the shell for a local build |
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key only. Never the service role key |
 | `EXPO_PUBLIC_APP_URL` | HTTPS origin of the web deploy, no trailing path |
-| `EXPO_PUBLIC_MAP_STYLE_URL` | Optional. The app has a CARTO Dark Matter default |
+| `EXPO_PUBLIC_MAP_STYLE_URL` | Optional. The app has an OpenFreeMap Bright default |
 | `EAS_PROJECT_ID` | Id printed by `eas init`. `app.config.ts` reads this |
 
 Local EAS builds receive plaintext and sensitive preview variables. They do not receive secret variables. Put those in the shell if a local build needs them.

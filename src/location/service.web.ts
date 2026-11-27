@@ -1,7 +1,6 @@
-import { getGameState, updateLocation } from '@/api/game'
+import { huntLocation } from './controller.web'
+import { attachGameTracking } from './gameBridge'
 import type { BackgroundPermission, Fix, ForegroundPermission } from './types'
-
-const ACTIVE_CODE = 'hunt.activeCode'
 
 export async function foregroundPermission(): Promise<ForegroundPermission> {
   if (typeof navigator === 'undefined' || !navigator.geolocation) return 'denied'
@@ -28,35 +27,10 @@ export async function ensureBackground(): Promise<BackgroundPermission> {
 }
 
 export async function startTracking(code: string, onFix: (fix: Fix) => void): Promise<() => void> {
-  if (typeof localStorage !== 'undefined') localStorage.setItem(ACTIVE_CODE, code)
-  let latest: Fix | null = null
-  const watch = navigator.geolocation.watchPosition(
-    (position) => {
-      latest = {
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-        accuracy: position.coords.accuracy ?? 999,
-        timestamp: position.timestamp,
-      }
-      onFix(latest)
-    },
-    () => undefined,
-    { enableHighAccuracy: true, maximumAge: 2000, timeout: 12000 },
-  )
-  const timer = setInterval(() => {
-    if (!latest) return
-    void updateLocation(code, latest.latitude, latest.longitude, latest.accuracy, new Date(latest.timestamp).toISOString()).catch(
-      () => undefined,
-    )
-  }, 5000)
-  return () => {
-    navigator.geolocation.clearWatch(watch)
-    clearInterval(timer)
-    if (typeof localStorage !== 'undefined') localStorage.removeItem(ACTIVE_CODE)
-  }
+  return attachGameTracking(huntLocation.service, code, onFix)
 }
 
-export function readCurrentFix(): Promise<import('./types').Fix | null> {
+export function readCurrentFix(): Promise<Fix | null> {
   return new Promise((resolve) => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       resolve(null)
@@ -77,9 +51,9 @@ export function readCurrentFix(): Promise<import('./types').Fix | null> {
 }
 
 export async function stopTracking() {
-  if (typeof localStorage !== 'undefined') localStorage.removeItem(ACTIVE_CODE)
+  await huntLocation.service.stop('left-game')
 }
 
-export async function refreshState(code: string) {
-  return getGameState(code)
+export async function reconcileTracking() {
+  await huntLocation.service.reconcileOnLaunch()
 }

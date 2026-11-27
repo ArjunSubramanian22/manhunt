@@ -1,24 +1,38 @@
-export const mapHtml = `<!DOCTYPE html>
+export function mapDocument(styleUrl: string) {
+  const style = JSON.stringify(styleUrl)
+  return `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
 <link href="https://unpkg.com/maplibre-gl@5.20.0/dist/maplibre-gl.css" rel="stylesheet" />
 <style>
-  html, body, #map { margin: 0; height: 100%; background: #090D12; }
-  .maplibregl-ctrl-attrib { font-size: 10px; background: rgba(9,13,18,.7); color: #F5F7FA; }
-  .maplibregl-ctrl-attrib a { color: #F5F7FA; }
+  html, body, #map { margin: 0; height: 100%; background: #e8eef2; }
+  .maplibregl-ctrl-attrib { font-size: 10px; background: rgba(255,255,255,.9); color: #202124; }
+  .maplibregl-ctrl-attrib a { color: #1a73e8; }
+  .tag {
+    transform: translate(-50%, -120%);
+    background: #fff;
+    color: #202124;
+    border: 1px solid #dadce0;
+    border-radius: 4px;
+    padding: 2px 6px;
+    font: 600 12px/1.3 -apple-system, BlinkMacSystemFont, sans-serif;
+    box-shadow: 0 1px 3px rgba(0,0,0,.28);
+    white-space: nowrap;
+  }
 </style>
 </head>
 <body>
 <div id="map"></div>
 <script src="https://unpkg.com/maplibre-gl@5.20.0/dist/maplibre-gl.js"></script>
 <script>
-  const styleUrl = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
+  const styleUrl = ${style};
   let map;
   let ready = false;
   let pending = null;
   let lastFocus = 0;
+  const labels = new Map();
   function send(message) {
     const data = JSON.stringify(message);
     if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(data);
@@ -26,8 +40,9 @@ export const mapHtml = `<!DOCTYPE html>
   function circle(lat, lng, radius) {
     const ring = [];
     const earth = 6371000;
-    for (let i = 0; i <= 64; i++) {
-      const bearing = (Math.PI * 2 * i) / 64;
+    const steps = radius < 80 ? 48 : 64;
+    for (let i = 0; i <= steps; i++) {
+      const bearing = (Math.PI * 2 * i) / steps;
       const ang = radius / earth;
       const lat1 = lat * Math.PI / 180;
       const lng1 = lng * Math.PI / 180;
@@ -37,41 +52,76 @@ export const mapHtml = `<!DOCTYPE html>
     }
     return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } };
   }
-  function point(item, color, label) {
-    return { type: 'Feature', properties: { color, label }, geometry: { type: 'Point', coordinates: [item.longitude, item.latitude] } };
+  function empty() { return { type: 'FeatureCollection', features: [] }; }
+  function setLabel(id, longitude, latitude, text) {
+    let marker = labels.get(id);
+    if (longitude == null || latitude == null || !text) {
+      if (marker) { marker.remove(); labels.delete(id); }
+      return;
+    }
+    if (!marker) {
+      const el = document.createElement('div');
+      el.className = 'tag';
+      marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([longitude, latitude]).addTo(map);
+      labels.set(id, marker);
+    }
+    marker.getElement().textContent = text;
+    marker.setLngLat([longitude, latitude]);
+  }
+  function clearLabels(prefix) {
+    for (const [id, marker] of labels) {
+      if (id.startsWith(prefix)) { marker.remove(); labels.delete(id); }
+    }
   }
   function render(command) {
     if (!ready) { pending = command; return; }
-    const boundary = circle(command.center.latitude, command.center.longitude, command.radiusM);
-    map.getSource('boundary').setData(boundary);
-    const jail = command.jail ? { type: 'FeatureCollection', features: [point(command.jail, '#FFC400', 'Jail')] } : { type: 'FeatureCollection', features: [] };
-    map.getSource('jail').setData(jail);
-    const me = command.me ? { type: 'FeatureCollection', features: [point(command.me, command.me.color, 'You')] } : { type: 'FeatureCollection', features: [] };
-    map.getSource('me').setData(me);
-    map.getSource('mates').setData({ type: 'FeatureCollection', features: (command.teammates || []).map((item) => point(item, item.color, item.label)) });
-    map.getSource('reveals').setData({ type: 'FeatureCollection', features: (command.reveals || []).map((item) => ({ ...circle(item.latitude, item.longitude, item.radiusM), properties: { label: item.label, stale: item.stale } })) });
+    const arena = command.showArena !== false;
+    map.getSource('boundary').setData(arena ? circle(command.center.latitude, command.center.longitude, command.radiusM) : empty());
+    const accuracy = arena && command.me && command.me.accuracy > 0
+      ? { type: 'FeatureCollection', features: [circle(command.me.latitude, command.me.longitude, command.me.accuracy)] }
+      : empty();
+    map.getSource('accuracy').setData(accuracy);
+    map.getSource('reveals').setData({
+      type: 'FeatureCollection',
+      features: (command.reveals || []).map((item) => Object.assign(circle(item.latitude, item.longitude, item.radiusM), { properties: { label: item.label } })),
+    });
+    map.getSource('me').setData(command.me ? { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { color: command.me.color || '#1A73E8' }, geometry: { type: 'Point', coordinates: [command.me.longitude, command.me.latitude] } }] } : empty());
+    map.getSource('mates').setData({
+      type: 'FeatureCollection',
+      features: (command.teammates || []).map((item) => ({ type: 'Feature', properties: { color: item.color || '#188038' }, geometry: { type: 'Point', coordinates: [item.longitude, item.latitude] } })),
+    });
+    map.getSource('jail').setData(arena && command.jail ? { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [command.jail.longitude, command.jail.latitude] } }] } : empty());
+    setLabel('jail', arena && command.jail ? command.jail.longitude : null, arena && command.jail ? command.jail.latitude : null, arena && command.jail ? 'Jail' : '');
+    setLabel('me', command.me ? command.me.longitude : null, command.me ? command.me.latitude : null, command.me ? 'You' : '');
+    clearLabels('mate:');
+    (command.teammates || []).forEach((item) => setLabel('mate:' + (item.id || item.label), item.longitude, item.latitude, item.label || ''));
+    clearLabels('reveal:');
+    (command.reveals || []).forEach((item) => setLabel('reveal:' + (item.id || item.label), item.longitude, item.latitude, item.label || 'Runner'));
     if (command.focusToken && command.focusToken !== lastFocus) {
       lastFocus = command.focusToken;
       const target = command.me || command.center;
-      map.easeTo({ center: [target.longitude, target.latitude], zoom: command.me ? 17 : 15 });
+      map.easeTo({ center: [target.longitude, target.latitude], zoom: arena ? (command.me ? 17 : 15) : 2 });
     }
   }
   function boot() {
-    map = new maplibregl.Map({ container: 'map', style: styleUrl, center: [-88, 42], zoom: 15, attributionControl: true });
+    map = new maplibregl.Map({ container: 'map', style: styleUrl, center: [0, 20], zoom: 2, attributionControl: true });
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-left');
     map.on('load', () => {
-      map.addSource('boundary', { type: 'geojson', data: circle(42, -88, 200) });
+      map.addSource('boundary', { type: 'geojson', data: empty() });
       map.addLayer({ id: 'boundary-fill', type: 'fill', source: 'boundary', paint: { 'fill-color': '#FF6534', 'fill-opacity': 0.12 } });
-      map.addLayer({ id: 'boundary-line', type: 'line', source: 'boundary', paint: { 'line-color': '#FF6534', 'line-width': 2 } });
-      map.addSource('reveals', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      map.addLayer({ id: 'reveals', type: 'fill', source: 'reveals', paint: { 'fill-color': '#FF365F', 'fill-opacity': 0.18 } });
-      map.addLayer({ id: 'reveals-line', type: 'line', source: 'reveals', paint: { 'line-color': '#FF365F', 'line-width': 1.5 } });
-      map.addSource('jail', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      map.addLayer({ id: 'jail', type: 'circle', source: 'jail', paint: { 'circle-radius': 8, 'circle-color': '#FFC400', 'circle-stroke-width': 2, 'circle-stroke-color': '#090D12' } });
-      map.addSource('mates', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      map.addLayer({ id: 'mates', type: 'circle', source: 'mates', paint: { 'circle-radius': 6, 'circle-color': ['get', 'color'], 'circle-stroke-width': 2, 'circle-stroke-color': '#090D12' } });
-      map.addSource('me', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      map.addLayer({ id: 'me', type: 'circle', source: 'me', paint: { 'circle-radius': 8, 'circle-color': ['get', 'color'], 'circle-stroke-width': 3, 'circle-stroke-color': '#F5F7FA' } });
+      map.addLayer({ id: 'boundary-line', type: 'line', source: 'boundary', paint: { 'line-color': '#E85D04', 'line-width': 3 } });
+      map.addSource('reveals', { type: 'geojson', data: empty() });
+      map.addLayer({ id: 'reveals-fill', type: 'fill', source: 'reveals', paint: { 'fill-color': '#D93025', 'fill-opacity': 0.16 } });
+      map.addLayer({ id: 'reveals-line', type: 'line', source: 'reveals', paint: { 'line-color': '#D93025', 'line-width': 2 } });
+      map.addSource('accuracy', { type: 'geojson', data: empty() });
+      map.addLayer({ id: 'accuracy-fill', type: 'fill', source: 'accuracy', paint: { 'fill-color': '#1A73E8', 'fill-opacity': 0.16 } });
+      map.addLayer({ id: 'accuracy-line', type: 'line', source: 'accuracy', paint: { 'line-color': '#1A73E8', 'line-width': 1.5 } });
+      map.addSource('jail', { type: 'geojson', data: empty() });
+      map.addLayer({ id: 'jail', type: 'circle', source: 'jail', paint: { 'circle-radius': 8, 'circle-color': '#F9AB00', 'circle-stroke-width': 2, 'circle-stroke-color': '#202124' } });
+      map.addSource('mates', { type: 'geojson', data: empty() });
+      map.addLayer({ id: 'mates', type: 'circle', source: 'mates', paint: { 'circle-radius': 7, 'circle-color': ['get', 'color'], 'circle-stroke-width': 2, 'circle-stroke-color': '#ffffff' } });
+      map.addSource('me', { type: 'geojson', data: empty() });
+      map.addLayer({ id: 'me', type: 'circle', source: 'me', paint: { 'circle-radius': 8, 'circle-color': ['get', 'color'], 'circle-stroke-width': 3, 'circle-stroke-color': '#ffffff' } });
       ready = true;
       send({ type: 'ready' });
       if (pending) render(pending);
@@ -90,3 +140,4 @@ export const mapHtml = `<!DOCTYPE html>
 </script>
 </body>
 </html>`
+}

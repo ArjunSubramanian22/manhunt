@@ -114,7 +114,7 @@ const config: ExpoConfig = {
     appUrl: process.env.EXPO_PUBLIC_APP_URL ?? '',
     mapStyleUrl:
       process.env.EXPO_PUBLIC_MAP_STYLE_URL ??
-      'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+      'https://tiles.openfreemap.org/styles/bright',
   },
 }
 

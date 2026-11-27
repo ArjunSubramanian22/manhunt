@@ -10,8 +10,17 @@
     },
     "preview": {
       "distribution": "internal",
+      "environment": "preview",
+      "channel": "preview",
+      "developmentClient": false,
+      "autoIncrement": false,
+      "credentialsSource": "remote",
       "android": {
         "buildType": "apk"
+      },
+      "ios": {
+        "simulator": false,
+        "buildConfiguration": "Release"
       }
     },
     "production": {

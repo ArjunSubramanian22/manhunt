@@ -7,8 +7,8 @@ import { loadProjectEnv } from './load-env.mjs'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const { found, env } = loadProjectEnv(root)
 
-const url = env.EXPO_PUBLIC_SUPABASE_URL?.trim() ?? ''
-const publishable = env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ?? ''
+const url = (env.EXPO_PUBLIC_SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL)?.trim() ?? ''
+const publishable = (env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)?.trim() ?? ''
 const anon = env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? ''
 const appUrl = env.EXPO_PUBLIC_APP_URL?.trim() ?? ''
 const clientKey = publicSupabaseKey(publishable, anon)

@@ -11,19 +11,19 @@ const extra = (Constants.expoConfig?.extra ?? {}) as {
 const suppliedKeys = [
   process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
   process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
   extra.supabaseAnonKey,
 ]
 
-export const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || extra.supabaseUrl || ''
+export const supabaseUrl =
+  process.env.EXPO_PUBLIC_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || extra.supabaseUrl || ''
 export const supabaseKeyError = suppliedKeys.some((value) => value && isSecretSupabaseKey(value))
   ? 'The Supabase key in this app is a secret key. Use the publishable key.'
   : ''
 export const supabaseAnonKey = supabaseKeyError ? '' : publicSupabaseKey(...suppliedKeys)
 export const configuredAppUrl = process.env.EXPO_PUBLIC_APP_URL || extra.appUrl || ''
 export const mapStyleUrl =
-  process.env.EXPO_PUBLIC_MAP_STYLE_URL ||
-  extra.mapStyleUrl ||
-  'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
+  process.env.EXPO_PUBLIC_MAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/bright'
 
 export function isConfigured() {
   return Boolean(supabaseUrl && supabaseAnonKey) && !supabaseKeyError

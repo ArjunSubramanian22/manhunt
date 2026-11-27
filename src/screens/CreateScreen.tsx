@@ -53,6 +53,7 @@ export function CreateScreen() {
     if (pick === 'jail') setJail(point)
     else {
       setCenter(point)
+      setFocus((value) => value + 1)
       if (!jail) {
         const north = destinationPoint(point.latitude, point.longitude, 40, 0)
         setJail({ latitude: north.lat, longitude: north.lng })
@@ -100,13 +101,14 @@ export function CreateScreen() {
     <Screen>
       <View style={styles.mapWrap}>
         <GameMap
-          center={center ?? { latitude: 42, longitude: -88 }}
+          center={center ?? { latitude: 20, longitude: 0 }}
           radiusM={radiusM}
-          jail={jail}
+          jail={center ? jail : null}
           me={center ? { ...center, color: colors.primary } : null}
           pickMode={pick}
           onPick={onPick}
           focusToken={focus}
+          showArena={Boolean(center)}
         />
       </View>
       <ScrollView contentContainerStyle={styles.form}>

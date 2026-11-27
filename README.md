@@ -91,7 +91,7 @@ On the web, leave the page open and the phone unlocked. Safari does not provide 
 - No animated route replay, accounts, or social feed.
 - Remote push is not sent from a server. Native builds store a push token and raise local notifications from the phone. Delivery depends on the OS.
 - EAS builds were not produced in this workspace. They need your Apple team and a machine with enough disk for the native build.
-- Map tiles come from CARTO Dark Matter and OpenStreetMap. The map shows the required attribution. Native maps run MapLibre inside a WebView so Android does not need a Google Maps key. If that CDN fails, use the GPS buttons; tagging and the timer still work.
+- Map tiles come from OpenFreeMap Bright (OpenStreetMap streets, buildings, and landmarks). The map shows the required attribution. Native maps run MapLibre inside a WebView so Android does not need a Google Maps key. If that CDN fails, use the GPS buttons; tagging and the timer still work.
 - A player can spoof GPS. The tag still needs the other person to confirm.
 - This was tested with a local Postgres engine (create, join, hide raw coordinates, shared pings, tags, jailbreak, pause, infection, approval, rematch) plus TypeScript, lint, and a web export. It was not playtested on 30 physical phones.
 

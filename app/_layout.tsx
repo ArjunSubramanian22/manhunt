@@ -6,7 +6,7 @@ import * as SystemUI from 'expo-system-ui'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { AuthProvider, useAuth } from '@/auth/AuthProvider'
 import { colors } from '@/theme'
-import { backgroundLocation } from '@/location/install'
+import { backgroundLocation, reconcileTracking } from '@/location/install'
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined)
 
@@ -22,6 +22,7 @@ export default function RootLayout() {
   useEffect(() => {
     void SystemUI.setBackgroundColorAsync(colors.bg)
     void backgroundLocation
+    void reconcileTracking()
   }, [])
   return (
     <SafeAreaProvider>

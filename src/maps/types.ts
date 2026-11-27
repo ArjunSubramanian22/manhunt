@@ -23,4 +23,6 @@ export type GameMapProps = {
   pickMode?: 'center' | 'jail' | null
   onPick?: (point: MapPoint) => void
   focusToken?: number
+  /** When false, streets stay visible and no boundary or jail is drawn yet. */
+  showArena?: boolean
 }

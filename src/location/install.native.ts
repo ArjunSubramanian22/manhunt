@@ -1,5 +1,5 @@
 import * as Notifications from 'expo-notifications'
-import './task'
+import { reconcileTracking } from './service.native'
 
 export const backgroundLocation = 'native'
 
@@ -12,3 +12,5 @@ Notifications.setNotificationHandler({
     shouldShowList: true,
   }),
 })
+
+export { reconcileTracking }
