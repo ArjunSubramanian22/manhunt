@@ -1,100 +1,131 @@
 # HUNT
 
-HUNT is a phone-based outdoor manhunt game. iOS, Android, and the browser join the same rooms. The database decides tags, jailbreaks, timers, and who is allowed to see a location. Phones only display that result.
+HUNT is an outdoor infection game. One person hosts a boundary. Everyone else joins with a six-character code or a link. Hunters chase runners in the real world. A tag is a physical touch that the runner confirms on their phone. That runner becomes a hunter, and the hunt continues.
 
-## Play tomorrow
+iOS, Android, and the browser share one room. The database decides roles, tags, the timer, and which coordinates each phone may receive. The phone shows that result and uploads GPS.
 
-1. Create a Supabase project.
-2. In Authentication → Sign In / Providers, turn on **Anonymous sign-ins**.
-3. On a new project, run `supabase/deploy.sql` once in the SQL editor. It is `0001_schema.sql` through `0005_members_rls.sql` in order. On the project that already has `0001`–`0004`, run only `supabase/migrations/0005_members_rls.sql`. Do not run the earlier files again.
-4. Copy the project URL and the **publishable** key. Do not put a secret or service-role key in the app or on Vercel.
-5. Create `.env` from `.env.example` and set:
-   - `EXPO_PUBLIC_SUPABASE_URL`
-   - `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-   - `EXPO_PUBLIC_APP_URL` to the HTTPS Vercel address
-6. Deploy the web app, then build the native apps with that same URL baked in.
+The live site is [https://fvumanhunt.vercel.app](https://fvumanhunt.vercel.app).
 
-Web is the fallback if a native build is not on someone's phone yet. The QR code opens the website. The six-character code works in the app and the browser.
+## How a match works
 
-## Web on Vercel
+The host drops a boundary on the map and sets the hunter count, the head start, and the length. The defaults are 5 hunters, up to 50 players, a 200 m boundary, a 2 minute head start, and a 25 minute hunt.
 
-`vercel.json` builds with `npm run build:web` and publishes `dist`. Set the three `EXPO_PUBLIC_*` variables in the Vercel project **before** the build. Expo inlines them at build time.
+Every hunter and runner needs a fresh GPS fix before the host can start. A referee is exempt.
+
+During the head start, hunters see each other. Runner positions stay hidden, so runners can scatter.
+
+When the head start ends, hunters see the live position of every runner and every other hunter. Runners see fellow runners, plus a distance band for the nearest hunter:
+
+| On screen | Meaning |
+| --- | --- |
+| Safe | Farther than 80 m |
+| Nearby | 80 m or closer |
+| Danger | 50 m or closer |
+| Critical | 25 m or closer |
+
+The band has no arrow and no hunter coordinate. A fix older than about 15 seconds, or worse than 50 m of accuracy, is marked stale. A player who has not checked in for about 20 seconds is marked offline.
+
+Phones send a fix about every 4 seconds. While the hunt is running, each phone asks for a new game state about every 3 to 4.5 seconds.
+
+A hunter who is close enough sends a tag request. The server checks that both people are in the match, that their roles are still hunter and runner, that the match is active, and that both fixes are fresh and close enough. The runner confirms or disputes the touch. GPS never completes a tag on its own. If the fixes are too weak to support the touch, the request goes to the host for review.
+
+A confirmed tag turns that runner into a hunter in the same database transaction. Their map switches to the hunter view, the counts update on every phone, and the match keeps going. Hunters win when no runners remain. Runners win when time runs out and at least one runner is still human.
+
+Anyone can pause. The host or a referee resumes. The server clock holds the timer while the game is paused.
+
+Create and join both ask for tracking consent before anyone enters the room. After the head start, hunters see live runner locations. Runners never receive hunter coordinates, directions, or trails.
+
+## Play
+
+Open the site or the installed app and allow location.
+
+- **Host** sets the boundary, agrees to the safety rules and the tracking disclosure, then shares the code or the QR code.
+- **Join** with the six-character code. The same code works in the app and in the browser. An invitation looks like `https://fvumanhunt.vercel.app/join?code=ABC123`.
+- On the web, leave the tab open and the phone unlocked. A locked browser can suspend GPS. The installed app can keep a location session going when the player allows Always on iOS or Allow all the time on Android. The operating system can still pause that session.
+
+## Run it on your machine
+
+```bash
+npm install
+cp .env.example .env
+```
+
+| Variable | Purpose |
+| --- | --- |
+| `EXPO_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key. Keep the secret and service-role keys out of the app and out of Vercel. |
+| `EXPO_PUBLIC_APP_URL` | HTTPS origin baked into invitation links and QR codes |
+| `EXPO_PUBLIC_MAP_STYLE_URL` | Optional map style. The default is [OpenFreeMap](https://openfreemap.org) Bright. |
+
+```bash
+npm run check:env
+npm start
+```
+
+`npm run web`, `npm run ios`, and `npm run android` open those platforms. Location permission and invitation links need a real HTTPS origin. A local `file://` page is not that check.
+
+## Database
+
+In the Supabase dashboard, open Authentication → Sign In / Providers and turn on **Anonymous sign-ins**.
+
+**Empty project.** Run `supabase/deploy.sql` once in the SQL editor. It is migrations `0001` through `0010` in filename order. `npm run migrations:prepare` rebuilds that file. It can load the SQL into an empty local database. It does not change the live project.
+
+**Project that already has migrations.** Paste only the files that are not applied yet, in order, once each. The live project already includes `0008_infection_live.sql`, `0009_reliability.sql`, and `0010_location_lock_order.sql`. Running an earlier file again fails or rolls a later fix backward. The exact paste steps for those three files are in [docs/GAMEPLAY.md](docs/GAMEPLAY.md).
+
+`0010` takes a shared lock on the game row before a location write. Without it, a full lobby deadlocks because `get_game_state` locks the game row first and a location upload used to lock the player row first.
+
+Precise coordinates live in `player_locations`. A player can read their own row. Other players' positions arrive only inside `get_game_state`, already filtered by role. Row-level security stays on. New games are forced to infection. Jail and power-up functions are still in the database so older rows still load. The create and play screens do not offer them.
+
+Thirty phones on one Wi-Fi share one anonymous-sign-in quota. The default is 30 new anonymous users per hour from that IP, and the next sign-in returns HTTP 429. Raise `rate_limit_anonymous_users` before a dress rehearsal on the venue network. Session refresh uses a separate, larger bucket, so a phone that already signed in should refresh that session. See [docs/TEST_PLAN.md](docs/TEST_PLAN.md).
+
+## Checks
+
+```bash
+npm test
+npm run typecheck
+npm run lint
+npm run build:web
+```
+
+`npm test` runs the database engine tests, the location unit tests, and an in-memory multiplayer harness. The harness checks game logic on this machine. Live latency comes from a run against Supabase, not from that harness.
+
+## Ship the web app
+
+Set `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `EXPO_PUBLIC_APP_URL` on the Vercel project before building. Expo inlines them, so a variable added after the build never reaches the site.
+
+`vercel.json` builds with `npm run build:web` and publishes `dist`. The `/:path*` rewrite sends `/create`, `/join`, and `/join?code=ABC123` to `index.html`. Static files such as `/_expo` assets are served as files.
 
 ```bash
 npx vercel
 ```
 
-Use the production HTTPS URL. Location and installation of the native apps both require HTTPS.
+`scripts/deployment/` can export that site, deploy it, register iPhones, and build an Ad Hoc iOS app plus an Android APK. Each script prints its command and exits until the matching `HUNT_AUTHORIZE_*` variable is `1`. Follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the order, and [docs/INSTALLATION.md](docs/INSTALLATION.md) for the message to send players.
 
-## iOS, Ad Hoc
-
-A paid Apple Developer account can install HUNT without App Store review, but every iPhone must be registered **before** the build.
-
-```bash
-npm install -g eas-cli
-eas login
-eas init
-```
-
-`eas init` writes the EAS project id into `app.config.ts` (`extra.eas.projectId`). Then:
-
-```bash
-eas device:create
-eas build -p ios --profile production
-```
-
-`eas.json` uses `distribution: internal`, which is Ad Hoc. Open the install link on each registered iPhone. After the build exists, adding another phone requires a new build.
-
-The bundle id is `com.huntgame.play`.
-
-## Android APK
-
-```bash
-eas build -p android --profile production
-```
-
-The production profile builds an APK, not a Play Store bundle. Download it and send the file. People need to allow installs from the browser or files app.
-
-## Local check
-
-```bash
-npm install
-npm test
-npm run typecheck
-npm run lint
-npm run build:web
-npm start
-```
-
-`npm run icons` redraws the app icon if you change `scripts/generate-icons.mjs`.
-
-## How a game runs
-
-- The host sets a boundary, a jail, hunter count, head start, duration, and ping interval. Defaults are 50 players, 5 hunters, a 200 m boundary, a 25 minute hunt, a 2 minute head start, a 90 second ping, and a 35 m uncertainty circle.
-- Classic: tagged runners go to jail. A free runner inside the jail holds Jailbreak for the configured time. The server checks a fresh fix for the whole hold.
-- Infection: a confirmed tag turns that runner into a hunter. There is no jail.
-- Hunters see one shared approximate circle per ping. The circle is stored once and reused. It is offset from the sample but still contains that sample.
-- Runners see only Safe, Near, Warning, Danger, or Unknown. They do not get hunter coordinates or a direction.
-- A tag is a request. The runner confirms or disputes it. GPS only checks that the two fixes are not absurdly far apart.
-- Anyone can pause. The host or a referee resumes. Timers, pings, tags, and jailbreaks freeze from the server clock.
-- The hunt keeps running if the host locks their phone. The next phone that asks for state advances the clock.
+The iOS bundle id and the Android package are both `com.huntgame.play`. Changing either one after people have installed the app creates a second app.
 
 ## Safety
 
-Stay off roads and out of vehicles, water, and private property. Tags are light contact with consent. Bad GPS never eliminates someone by itself. There is a 30 second boundary warning and no automatic out-of-bounds penalty.
+Stay inside the agreed boundary. Roads, vehicles, water, cliffs, and private property are out. Tags are light, consensual contact. A bad GPS reading is a warning. It does not remove a player, and it does not create a tag. Leaving the boundary raises a warning. There is no automatic out-of-bounds penalty. If someone is told to leave a place, pause and walk out.
 
-On the web, leave the page open and the phone unlocked. Safari does not provide reliable background GPS or vibration. The native app can keep a location session in the background when the person allows Always / background location, but the operating system can still stop it.
+## Limits
 
-## What is not done
+- iPhone installs are Ad Hoc. Each phone is registered before the build, and a phone registered afterward needs a new build. Android is a signed APK. There is no App Store or Play Store listing.
+- The server does not send remote push. A native build can raise a local notification on that phone. Whether it appears depends on the operating system.
+- Map tiles come from OpenFreeMap, with the required attribution on the map. If the tile server is down, GPS status, tagging, and the timer still run.
+- A player can spoof GPS. The other person still has to confirm the tag.
+- The 4 second upload interval is a request to the operating system. Locked-screen tracking still has to be confirmed on a physical iPhone and a physical Android phone. The checklist is in [docs/BACKGROUND_LOCATION.md](docs/BACKGROUND_LOCATION.md).
 
-- No App Store or Play Store listing.
-- No animated route replay, accounts, or social feed.
-- Remote push is not sent from a server. Native builds store a push token and raise local notifications from the phone. Delivery depends on the OS.
-- EAS builds were not produced in this workspace. They need your Apple team and a machine with enough disk for the native build.
-- Map tiles come from OpenFreeMap Bright (OpenStreetMap streets, buildings, and landmarks). The map shows the required attribution. Native maps run MapLibre inside a WebView so Android does not need a Google Maps key. If that CDN fails, use the GPS buttons; tagging and the timer still work.
-- A player can spoof GPS. The tag still needs the other person to confirm.
-- This was tested with a local Postgres engine (create, join, hide raw coordinates, shared pings, tags, jailbreak, pause, infection, approval, rematch) plus TypeScript, lint, and a web export. It was not playtested on 30 physical phones.
+Infection rules, the role-filtered location feed, tag confirmation, and a 30-player run have been exercised on the live database. Browser play, including a direct invitation link, has been exercised on the deployed site in mobile Chrome and Safari.
 
-## Database notes
+## Where to go next
 
-`player_locations` is the only precise fix, one row per player. Clients can read their own row. Opponent coordinates are returned only through `get_game_state`, and only as approximate circles or same-team markers. Referees can see fixes for safety. Security-definer functions use a fixed `search_path` and check `auth.uid()`. Abandoned lobbies expire, paused games cancel after two hours, and precise fixes are deleted after 24 hours.
+| Doc | What it covers |
+| --- | --- |
+| [docs/GAMEPLAY.md](docs/GAMEPLAY.md) | Rules, who can see a location, and the SQL for migrations `0008`–`0010` |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Web deploy, Ad Hoc iOS, Android APK |
+| [docs/INSTALLATION.md](docs/INSTALLATION.md) | What players do on each kind of phone |
+| [docs/BACKGROUND_LOCATION.md](docs/BACKGROUND_LOCATION.md) | GPS uploads and the device checklist |
+| [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) | The list to walk before an event |
+| [docs/TEST_PLAN.md](docs/TEST_PLAN.md) | Sign-in limits and the multiplayer harness |
+
+`app/` holds the routes. `src/screens/` is the interface. `src/api/` calls the Supabase functions. `supabase/migrations/` is the database, in filename order.
