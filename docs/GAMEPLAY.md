@@ -51,4 +51,8 @@ Run this once after `0008_infection_live.sql`. Do not run it twice, and do not r
 
 It rejects stale and out-of-order GPS, stops tracking when a match is over, requires a fresh fix before an infection match starts, turns a weak-GPS tag into a host review, and adds `join_status` so the join screen can poll without creating another request.
 
+## Apply 0010_location_lock_order.sql
+
+Run this once after `0009_reliability.sql`. A 30-player run on the live database deadlocked when a location upload locked a player row before the game row while `get_game_state` locked the game row first. This migration makes location uploads take a shared lock on the game row before they write the player. Do not rerun it.
+
 `npm run migrations:prepare` rebuilds `supabase/deploy.sql` for an empty database only. It does not change the live project.

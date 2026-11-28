@@ -24,6 +24,10 @@ export function bodyIndicatesLeaseExpiry(bodyText: string): boolean {
   return LEASE_MARKERS.some((marker) => normalized.includes(marker));
 }
 
+export function bodyIndicatesDeadlock(bodyText: string): boolean {
+  return bodyText.toLowerCase().includes("deadlock");
+}
+
 export function interpretHttpResult(
   status: number,
   bodyText: string,
@@ -35,6 +39,6 @@ export function interpretHttpResult(
     ok,
     leaseExpired,
     unauthorized,
-    retryable: !ok && !leaseExpired && !unauthorized && isRetryableStatus(status),
+    retryable: !ok && !leaseExpired && !unauthorized && (isRetryableStatus(status) || bodyIndicatesDeadlock(bodyText)),
   };
 }

@@ -76,7 +76,12 @@ export function createGameTransport(): LocationTransport {
         ) {
           return { ok: false, status: 410, retryable: false, leaseExpired: true }
         }
-        const retryable = response.status === 408 || response.status === 429 || response.status >= 500 || response.status === 0
+        const retryable =
+          response.status === 408 ||
+          response.status === 429 ||
+          response.status >= 500 ||
+          response.status === 0 ||
+          text.includes('deadlock')
         return { ok: false, status: response.status, retryable }
       } catch {
         return { ok: false, status: 0, retryable: true }

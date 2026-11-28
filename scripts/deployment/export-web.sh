@@ -38,13 +38,30 @@ import sys
 source, output = sys.argv[1], sys.argv[2]
 with open(source, encoding="utf-8") as handle:
     config = json.load(handle)
+if not isinstance(config, dict):
+    raise SystemExit("The proposed Vercel config must be a JSON object.")
 config.pop("buildCommand", None)
 config.pop("outputDirectory", None)
 config.pop("$schema", None)
+rewrites = config.get("rewrites")
+if not isinstance(rewrites, list):
+    rewrites = []
+spa = {"source": "/:path*", "destination": "/index.html"}
+if not any(
+    isinstance(item, dict)
+    and item.get("source") == spa["source"]
+    and item.get("destination") == spa["destination"]
+    for item in rewrites
+):
+    rewrites.append(spa)
+config["rewrites"] = rewrites
+config.setdefault("framework", None)
 with open(output, "w", encoding="utf-8") as handle:
     json.dump(config, handle, indent=2)
     handle.write("\n")
 PY
+
+python3 "$DEPLOYMENT_DIR/verify-spa-config.py" "$OUT/vercel.json"
 
 printf 'Exported %s\n' "$OUT"
 printf 'Deploy with scripts/deployment/deploy-web.sh after HUNT_AUTHORIZE_DEPLOY=1.\n'

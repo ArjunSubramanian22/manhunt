@@ -14,6 +14,7 @@ export const MIGRATION_FILES = [
   '0007_tag_expiry_message.sql',
   '0008_infection_live.sql',
   '0009_reliability.sql',
+  '0010_location_lock_order.sql',
 ]
 
 export function readMigrations() {

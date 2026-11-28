@@ -147,7 +147,7 @@ beforeAll(async () => {
     grant usage on schema auth to authenticated, anon, public;
     grant execute on function auth.uid() to authenticated, anon, public;
   `)
-  for (const file of ['0001_schema.sql', '0002_engine.sql', '0003_api.sql', '0004_security.sql', '0005_members_rls.sql', '0006_powerups.sql', '0007_tag_expiry_message.sql', '0008_infection_live.sql', '0009_reliability.sql']) {
+  for (const file of ['0001_schema.sql', '0002_engine.sql', '0003_api.sql', '0004_security.sql', '0005_members_rls.sql', '0006_powerups.sql', '0007_tag_expiry_message.sql', '0008_infection_live.sql', '0009_reliability.sql', '0010_location_lock_order.sql']) {
     await exec(readFileSync(path.join(ROOT, 'supabase/migrations', file), 'utf8'))
   }
   await exec(`insert into auth.users (id) values ('${A}'), ('${B}'), ('${C}'), ('${D}')`)

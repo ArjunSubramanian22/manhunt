@@ -20,6 +20,7 @@ test("classifies retryable, unauthorized, and lease-expired responses", () => {
   assert.equal(interpretHttpResult(410, "").leaseExpired, true);
   assert.equal(interpretHttpResult(403, '{"error":"lease_expired"}').leaseExpired, true);
   assert.equal(interpretHttpResult(403, "forbidden").retryable, false);
+  assert.equal(interpretHttpResult(400, '{"message":"deadlock detected"}').retryable, true);
   assert.equal(bodyIndicatesLeaseExpiry("tracking_lease_expired"), true);
 });
 

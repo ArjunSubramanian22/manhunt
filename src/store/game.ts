@@ -5,7 +5,7 @@ import type { GameState } from '@/domain'
 import { serverOffsetMs } from '@/lib/time'
 import { getSupabase } from '@/lib/supabase'
 import { isConfigured } from '@/env'
-import { shouldAcceptState } from './stateOrder'
+import { shouldAcceptState, shouldReplaceScheduledRefresh } from './stateOrder'
 
 type GameStore = {
   code: string | null
@@ -67,7 +67,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (!code || !isConfigured()) return
     const id = ++requestId
     try {
-      const state = await getGameState(code)
+      let state: GameState
+      try {
+        state = await getGameState(code)
+      } catch (error) {
+        const message = error instanceof GameError ? error.message : ''
+        if (!/deadlock/i.test(message)) throw error
+        state = await getGameState(code)
+      }
       if (id !== requestId || activeCode !== code) return
       get().apply(state)
       set({ connected: true })
@@ -89,10 +96,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
     const schedule = (delay: number) => {
       const due = Date.now() + delay
-      if (timer && due >= refreshDueAt) return
+      if (!shouldReplaceScheduledRefresh(Boolean(timer), refreshDueAt, due, Date.now())) return
       refreshDueAt = due
       clearTimer()
       timer = setTimeout(async () => {
+        timer = null
         const started = Date.now()
         if (started - lastRefreshAt > 700) {
           lastRefreshAt = started
