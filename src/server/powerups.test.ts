@@ -56,6 +56,7 @@ async function at(iso: string) {
 }
 
 async function createRoom() {
+  await exec(`select set_config('hunt.allow_classic', 'on', false)`)
   return parseState(
     await one(
       `select public.create_game(
@@ -123,7 +124,7 @@ beforeAll(async () => {
     grant usage on schema auth to authenticated, anon, public;
     grant execute on function auth.uid() to authenticated, anon, public;
   `)
-  for (const file of ['0001_schema.sql', '0002_engine.sql', '0003_api.sql', '0004_security.sql', '0005_members_rls.sql', '0006_powerups.sql']) {
+  for (const file of ['0001_schema.sql', '0002_engine.sql', '0003_api.sql', '0004_security.sql', '0005_members_rls.sql', '0006_powerups.sql', '0007_tag_expiry_message.sql', '0008_infection_live.sql', '0009_reliability.sql']) {
     await exec(readFileSync(path.join(ROOT, 'supabase/migrations', file), 'utf8'))
   }
   await exec(`insert into auth.users (id) values ('${A}'), ('${B}'), ('${C}')`)
@@ -150,11 +151,10 @@ describe('optional power-ups stay out of the default match', () => {
     await one(`select public.join_game(p_code => '${created.game.code}', p_nickname => 'Blair', p_avatar => 'fox', p_agree => true) as result`)
     await asUser(A)
     await one(`select public.start_game(p_code => '${created.game.code}') as result`)
-    const hunter = parseState(
-      await one(
-        `select public.update_location(p_code => '${created.game.code}', p_lat => 42.123, p_lng => -88, p_accuracy => 5, p_recorded_at => '2026-07-01T12:00:00Z') as result`,
-      ),
+    await one(
+      `select public.update_location(p_code => '${created.game.code}', p_lat => 42.123, p_lng => -88, p_accuracy => 5, p_recorded_at => '2026-07-01T12:00:00Z') as result`,
     )
+    const hunter = parseState(await one(`select public.get_game_state(p_code => '${created.game.code}') as result`))
     expect(hunter.game.phase).toBe('active')
     expect(hunter.pickups ?? []).toHaveLength(0)
     expect(hunter.inventory?.kind ?? null).toBeNull()
@@ -192,11 +192,10 @@ describe('power-up authority', () => {
       ),
     ).rejects.toThrow(/fresh/i)
 
-    const collected = parseState(
-      await one(
-        `select public.update_location(p_code => '${code}', p_lat => ${SITE.lat}, p_lng => ${SITE.lng}, p_accuracy => 5, p_recorded_at => '2026-07-01T13:00:00Z') as result`,
-      ),
+    await one(
+      `select public.update_location(p_code => '${code}', p_lat => ${SITE.lat}, p_lng => ${SITE.lng}, p_accuracy => 5, p_recorded_at => '2026-07-01T13:00:00Z') as result`,
     )
+    const collected = parseState(await one(`select public.get_game_state(p_code => '${code}') as result`))
     expect(collected.pickups?.length).toBe(1)
     const pickupId = collected.pickups?.[0]?.id
     const held = parseState(
@@ -245,11 +244,10 @@ describe('power-up authority', () => {
       `select public.update_location(p_code => '${code}', p_lat => ${SITE.lat}, p_lng => ${SITE.lng}, p_accuracy => 5, p_recorded_at => '2026-07-01T14:00:30Z') as result`,
     )
     await asUser(A)
-    const first = parseState(
-      await one(
-        `select public.update_location(p_code => '${code}', p_lat => 42.121, p_lng => -88.001, p_accuracy => 5, p_recorded_at => '2026-07-01T14:00:30Z') as result`,
-      ),
+    await one(
+      `select public.update_location(p_code => '${code}', p_lat => 42.121, p_lng => -88.001, p_accuracy => 5, p_recorded_at => '2026-07-01T14:00:30Z') as result`,
     )
+    const first = parseState(await one(`select public.get_game_state(p_code => '${code}') as result`))
     const original = first.reveals.find((reveal) => reveal.nickname === 'Blair')
     expect(original).toBeTruthy()
     await plant(code, 'ghost')
@@ -264,11 +262,10 @@ describe('power-up authority', () => {
       `select public.update_location(p_code => '${code}', p_lat => 42.126, p_lng => -88.001, p_accuracy => 5, p_recorded_at => '2026-07-01T14:01:00Z') as result`,
     )
     await asUser(A)
-    const ghosted = parseState(
-      await one(
-        `select public.update_location(p_code => '${code}', p_lat => 42.121, p_lng => -88.001, p_accuracy => 5, p_recorded_at => '2026-07-01T14:01:00Z') as result`,
-      ),
+    await one(
+      `select public.update_location(p_code => '${code}', p_lat => 42.121, p_lng => -88.001, p_accuracy => 5, p_recorded_at => '2026-07-01T14:01:00Z') as result`,
     )
+    const ghosted = parseState(await one(`select public.get_game_state(p_code => '${code}') as result`))
     const hidden = ghosted.reveals.find((reveal) => reveal.nickname === 'Blair')
     expect(hidden?.centerLat).toBe(original?.centerLat)
     expect(hidden?.centerLng).toBe(original?.centerLng)

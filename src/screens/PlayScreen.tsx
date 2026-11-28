@@ -2,14 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { GameError, activatePowerup, cancelJailbreak, collectPowerup, endGame, leaveGame, pauseGame, requestTag, resolveTag, respondTag, resumeGame, startJailbreak } from '@/api/game'
+import { GameError, endGame, leaveGame, pauseGame, requestTag, resolveTag, resumeGame } from '@/api/game'
 import { Countdown } from '@/components/Countdown'
 import { Banner, Button, Sheet } from '@/components/ui'
 import { GameMap } from '@/maps/GameMap'
-import { PowerUpActivationSheet, PowerUpEffectIndicator, PowerUpInventory, powerupFeedback } from '@/components/powerups'
 import { playAlert } from '@/lib/audio'
-import { haversineMeters } from '@/lib/geo'
-import { POWERUP_META, pingScheduleLabel } from '@/lib/modifiers'
+import { fieldMarkers, infectionProgress, PROXIMITY_COPY } from '@/lib/field'
+import { createClientId } from '@/lib/id'
 import type { Fix } from '@/location/types'
 import type { GameState } from '@/domain'
 import { useGameStore } from '@/store/game'
@@ -33,19 +32,13 @@ export function PlayScreen({ fix, onPocket }: { fix: Fix | null; onPocket: () =>
   const sound = usePreferences((store) => store.sound)
   const [focus, setFocus] = useState(1)
   const [tagOpen, setTagOpen] = useState(false)
+  const [tagBusy, setTagBusy] = useState(false)
   const [menu, setMenu] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [dockHeight, setDockHeight] = useState(148)
-  const [armOpen, setArmOpen] = useState(false)
-  const [powerPending, setPowerPending] = useState(false)
-  const [powerError, setPowerError] = useState<string | null>(null)
-  const powerKey = useRef<string | null>(null)
-  const collectKey = useRef<string | null>(null)
   const [showRole, setShowRole] = useState(() => useGameStore.getState().state?.game.phase === 'head_start')
   const [reveal] = useState(() => new Animated.Value(0))
   const previous = useRef<string | null>(null)
-  const tagKey = useRef<string | null>(null)
-  const holdRequest = useRef<Promise<unknown>>(Promise.resolve())
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
@@ -72,7 +65,6 @@ export function PlayScreen({ fix, onPocket }: { fix: Fix | null; onPocket: () =>
 
   if (!state) return null
   const accent = roleColor(state.me.role)
-  const incoming = state.pendingTags.find((tag) => tag.runnerMemberId === state.me.memberId && tag.status === 'pending')
   const reviews = state.pendingTags.filter((tag) => state.me.isHost || state.me.role === 'referee')
   const age = fix ? Math.max(0, Math.round((now - fix.timestamp) / 1000)) : state.me.locationAgeSeconds
   const accuracy = fix?.accuracy ?? state.me.accuracyM
@@ -83,10 +75,6 @@ export function PlayScreen({ fix, onPocket }: { fix: Fix | null; onPocket: () =>
     ? { latitude: fix.latitude, longitude: fix.longitude, color: colors.mapYou, accuracy: fix.accuracy }
     : state.me.myLat != null && state.me.myLng != null
       ? { latitude: state.me.myLat, longitude: state.me.myLng, color: colors.mapYou, accuracy: state.me.accuracyM ?? undefined }
-      : null
-  const holdLeft =
-    state.me.jailbreak.reason === 'holding' && state.me.jailbreak.endsAt
-      ? Math.max(0, Math.ceil((Date.parse(state.me.jailbreak.endsAt) - (now + offsetMs)) / 1000))
       : null
 
   async function act(action: () => Promise<typeof state>) {
@@ -102,78 +90,17 @@ export function PlayScreen({ fix, onPocket }: { fix: Fix | null; onPocket: () =>
   const paused = state.game.phase === 'paused'
   const canResume = paused && (state.me.isHost || state.me.role === 'referee')
   const task = objective(state)
-  const powerupsOn = state.game.powerupsEnabled === true
-  const held = state.inventory?.kind ?? null
-  const nearestPickup = powerupsOn
-    ? (state.pickups ?? []).find((pickup) => {
-        if (!mePoint) return false
-        const runnerItem = pickup.kind !== 'expose'
-        if (runnerItem && (state.me.role !== 'runner' || state.me.status !== 'active')) return false
-        if (!runnerItem && (state.me.role !== 'hunter' || state.me.status !== 'active')) return false
-        const distance = haversineMeters(mePoint.latitude, mePoint.longitude, pickup.latitude, pickup.longitude)
-        const pad = Math.min(Math.max(mePoint.accuracy ?? 0, 0), 25)
-        return distance <= pickup.radiusM + pad
-      })
-    : undefined
-
-  async function confirmPower(action: () => Promise<typeof state>) {
-    setPowerError(null)
-    setPowerPending(true)
-    try {
-      const next = await action()
-      if (next) apply(next)
-      powerKey.current = null
-      collectKey.current = null
-      setArmOpen(false)
-      void powerupFeedback(true)
-    } catch (caught) {
-      setPowerError(caught instanceof GameError ? caught.message : 'That power-up did not activate')
-      void powerupFeedback(false)
-    } finally {
-      setPowerPending(false)
-    }
-  }
+  const progress = infectionProgress(state)
+  const band = PROXIMITY_COPY[state.me.proximity]
+  const offline = state.members.filter((member) => !member.connected).length
 
   return (
     <View style={styles.fill}>
       <GameMap
         center={{ latitude: state.game.centerLat, longitude: state.game.centerLng }}
         radiusM={state.game.radiusM}
-        jail={state.game.mode === 'classic' ? { latitude: state.game.jailLat, longitude: state.game.jailLng } : null}
         me={mePoint}
-        teammates={state.teammates.map((mate) => ({
-          id: mate.memberId,
-          latitude: mate.lat,
-          longitude: mate.lng,
-          label: mate.ageSeconds >= 15 ? `${mate.nickname} · ${mate.ageSeconds}s` : mate.nickname,
-          color: roleColor(mate.role),
-        }))}
-        reveals={[
-          ...state.reveals.map((revealItem) => ({
-            id: revealItem.memberId,
-            latitude: revealItem.centerLat,
-            longitude: revealItem.centerLng,
-            radiusM: revealItem.radiusM,
-            label: `${revealItem.source === 'expose' ? 'EXPOSE · ' : ''}${revealItem.nickname} · ${revealItem.ageSeconds}s${revealItem.stale ? ' · stale' : ''}`,
-            stale: revealItem.stale,
-          })),
-          ...(state.me.role === 'runner' ? (state.recon ?? []) : []).map((circle, index) => ({
-            id: `recon-${index}-${circle.nickname}`,
-            latitude: circle.lat,
-            longitude: circle.lng,
-            radiusM: Math.max(60, circle.radiusM),
-            label: `RECON · ${circle.nickname}`,
-            stale: true,
-          })),
-        ]}
-        pickups={(state.game.powerupsEnabled ? state.pickups ?? [] : []).map((pickup) => ({
-          id: pickup.id,
-          latitude: pickup.latitude,
-          longitude: pickup.longitude,
-          radiusM: pickup.radiusM,
-          label: `${POWERUP_META[pickup.kind].label} · ${Math.max(1, Math.ceil(pickup.remainingMs / 1000))}s`,
-          color: POWERUP_META[pickup.kind].color,
-        }))}
+        teammates={fieldMarkers(state)}
         focusToken={focus}
         controlAnchor="bottom"
         chromeInsetTop={insets.top + 8}
@@ -201,33 +128,33 @@ export function PlayScreen({ fix, onPocket }: { fix: Fix | null; onPocket: () =>
               onElapsed={() => void refresh()}
             />
             <Text style={[mono, styles.meta]}>
-              {state.stats.hunters} HUNTERS · {state.stats.survivingRunners} FREE
-              {state.game.mode === 'classic' && state.stats.jailedRunners > 0 ? ` · ${state.stats.jailedRunners} JAILED` : ''}
+              {state.stats.hunters} HUNTERS · {state.stats.survivingRunners} RUNNERS
+              {offline > 0 ? ` · ${offline} OFFLINE` : ''}
             </Text>
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${Math.round(progress.ratio * 100)}%` }]} />
+            </View>
+            <Text style={[mono, styles.meta]}>{progress.converted} OF {progress.original} INFECTED</Text>
             <Text style={[bodyMedium, styles.task]}>{task}</Text>
-            {state.game.pingStart && state.game.pingStart !== 'default' ? (
-              <Text style={[mono, styles.meta]}>{pingScheduleLabel(state.game).toUpperCase()}</Text>
-            ) : null}
             <Text style={[mono, styles.meta, staleFix && { color: colors.jail }]}>
               GPS {age == null ? '—' : `${age}s`}
               {accuracy != null && accuracy > 0 ? ` ±${Math.round(accuracy)}m` : ''}
-              {staleFix ? ' STALE' : ''} · {state.game.revealsOpen === false ? 'PINGS CLOSED' : `PING ${Math.max(0, Math.ceil(state.game.pingRemainingMs / 1000))}s`}
+              {staleFix ? ' STALE' : ''}
+              {syncAge != null && syncAge > 8 ? ' · SYNC LATE' : ''}
             </Text>
           </View>
         </View>
-        {powerupsOn && (state.recon?.length ?? 0) > 0 ? (
-          <PowerUpEffectIndicator text="RECON is a 15-second snapshot. These circles do not follow the hunters." />
-        ) : null}
-        {state.me.role === 'runner' && state.me.proximity === 'danger' ? (
-          <View style={styles.danger} accessibilityRole="alert" accessibilityLiveRegion="assertive">
-            <Text style={[display, styles.dangerTitle]}>DANGER</Text>
-            <Text style={styles.dangerBody}>A hunter is within 25 meters. No direction is given.</Text>
+        {state.me.role === 'runner' && state.game.phase !== 'head_start' ? (
+          <View
+            style={[styles.danger, { backgroundColor: bandColor(band.tone) }]}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="assertive"
+          >
+            <Text style={[display, styles.dangerTitle, band.tone === 'critical' && { color: colors.text }]}>{band.label}</Text>
+            <Text style={[styles.dangerBody, band.tone === 'critical' && { color: colors.text }]}>{band.detail}</Text>
           </View>
         ) : null}
         <View style={[styles.alerts, { maxWidth: wide ? 420 : undefined }]}>
-          {state.me.role === 'runner' && state.me.proximity === 'warning' ? <Banner tone="warn" title="WARNING" text="A hunter is within 50 meters." /> : null}
-          {state.me.role === 'runner' && state.me.proximity === 'near' ? <Banner tone="info" text="A hunter is within 80 meters." /> : null}
-          {state.me.role === 'runner' && state.me.proximity === 'unknown' ? <Banner tone="info" text="No reliable hunter fix. Stay alert." /> : null}
           {paused ? <Banner tone="warn" text={`Paused by ${state.game.pausedByNickname ?? 'a player'}. ${state.game.pauseReason === 'safety' ? 'Safety pause' : (state.game.pauseReason ?? 'Safety')}.`} /> : null}
           {state.me.outsideBoundary ? <Banner tone="warn" text={`Outside the boundary. Return within ${state.me.graceRemainingSeconds}s. This does not eliminate you.`} /> : null}
           {error ? <Banner text={error} /> : null}
@@ -253,47 +180,11 @@ export function PlayScreen({ fix, onPocket }: { fix: Fix | null; onPocket: () =>
           setDockHeight((current) => (Math.abs(current - next) > 2 ? next : current))
         }}
       >
-        {powerupsOn ? (
-          <PowerUpInventory
-            kind={held}
-            usesSpent={state.inventory?.usesSpent ?? 0}
-            usesMax={state.inventory?.usesMax ?? state.game.powerupUsesMax ?? 3}
-            pending={powerPending}
-            onActivate={() => setArmOpen(true)}
-          />
-        ) : null}
-        {nearestPickup ? (
-          <Button
-            label={powerPending ? 'Collecting' : `Collect ${POWERUP_META[nearestPickup.kind].label}`}
-            onPress={() => {
-              if (!collectKey.current) collectKey.current = crypto.randomUUID()
-              void confirmPower(() => collectPowerup(state.game.code, nearestPickup.id, collectKey.current ?? crypto.randomUUID()))
-            }}
-            disabled={powerPending}
-          />
-        ) : null}
         {state.me.role === 'hunter' && state.game.phase === 'active' ? (
-          <Button label="Tag" tone="hunter" size="lg" onPress={() => setTagOpen(true)} />
+          <Button label={tagBusy ? 'Sending tag' : 'Tag player'} tone="hunter" size="lg" onPress={() => setTagOpen(true)} disabled={tagBusy} />
         ) : null}
         {state.me.tagCooldownSeconds > 0 && state.me.role === 'hunter' ? (
           <Text style={[mono, styles.cooldown]}>TAG IN {state.me.tagCooldownSeconds}s</Text>
-        ) : null}
-        {state.me.jailbreak.reason === 'ready' || state.me.jailbreak.reason === 'holding' ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Hold jailbreak"
-            onPressIn={() => {
-              holdRequest.current = act(() => startJailbreak(state.game.code))
-            }}
-            onPressOut={() => {
-              void holdRequest.current.then(() => act(() => cancelJailbreak(state.game.code)))
-            }}
-            style={styles.hold}
-          >
-            <Text style={[display, { color: colors.ink, fontSize: 18, letterSpacing: 0.8 }]}>
-              {state.me.jailbreak.reason === 'holding' ? `HOLDING ${holdLeft ?? ''}`.trim() : 'HOLD JAILBREAK'}
-            </Text>
-          </Pressable>
         ) : null}
         <View style={styles.row}>
           <Button label="Pocket" tone="secondary" onPress={onPocket} style={styles.flex} />
@@ -307,28 +198,9 @@ export function PlayScreen({ fix, onPocket }: { fix: Fix | null; onPocket: () =>
           <Button label="Leave" tone="ghost" onPress={() => setMenu(true)} style={styles.flex} />
         </View>
       </View>
-      <PowerUpActivationSheet
-        visible={armOpen && Boolean(held)}
-        kind={held}
-        pending={powerPending}
-        error={powerError}
-        onClose={() => setArmOpen(false)}
-        onConfirm={() => {
-          if (!powerKey.current) powerKey.current = crypto.randomUUID()
-          void confirmPower(() => activatePowerup(state.game.code, powerKey.current ?? crypto.randomUUID()))
-        }}
-      />
-      <Sheet visible={Boolean(incoming)} title="Tagged" onClose={() => undefined} dismissable={false}>
-        {incoming ? (
-          <View style={styles.stack}>
-            <Text style={styles.copy}>{incoming.hunterNickname} says they tagged you. Confirm only if they actually touched you. GPS is not proof.</Text>
-            <Button label="Confirm tag" tone="hunter" onPress={() => void act(() => respondTag(state.game.code, incoming.id, 'accept'))} />
-            <Button label="Dispute" tone="ghost" onPress={() => void act(() => respondTag(state.game.code, incoming.id, 'dispute'))} />
-          </View>
-        ) : null}
-      </Sheet>
-      <Sheet visible={tagOpen} title="Tag a runner" onClose={() => setTagOpen(false)}>
+      <Sheet visible={tagOpen} title="Tag a runner" onClose={() => { if (!tagBusy) setTagOpen(false) }}>
         <View style={styles.stack}>
+          {error ? <Text style={styles.copy}>{error}</Text> : null}
           {state.tagTargets.length === 0 ? (
             <Text style={styles.copy}>No runner is close enough for GPS to corroborate a tag. Move closer, then try again.</Text>
           ) : (
@@ -337,14 +209,16 @@ export function PlayScreen({ fix, onPocket }: { fix: Fix | null; onPocket: () =>
                 key={target.memberId}
                 label={`${target.nickname} · ${target.band}`}
                 tone="hunter"
+                disabled={tagBusy}
                 onPress={() => {
-                  if (!tagKey.current) tagKey.current = crypto.randomUUID()
+                  if (tagBusy) return
+                  setTagBusy(true)
+                  const key = createClientId()
                   void act(async () => {
-                    const next = await requestTag(state.game.code, target.memberId, tagKey.current ?? crypto.randomUUID())
-                    tagKey.current = null
+                    const next = await requestTag(state.game.code, target.memberId, key)
                     setTagOpen(false)
                     return next
-                  })
+                  }).finally(() => setTagBusy(false))
                 }}
               />
             ))
@@ -387,20 +261,23 @@ export function PlayScreen({ fix, onPocket }: { fix: Fix | null; onPocket: () =>
   )
 }
 
+function bandColor(tone: (typeof PROXIMITY_COPY)[keyof typeof PROXIMITY_COPY]['tone']) {
+  if (tone === 'critical') return '#8E1028'
+  if (tone === 'danger') return colors.hunter
+  if (tone === 'near') return colors.jail
+  if (tone === 'safe') return colors.success
+  return colors.surface
+}
+
 function objective(state: GameState) {
   const { role, status } = state.me
   const phase = state.game.phase
-  const mode = state.game.mode
   if (phase === 'paused') return 'Hold still. The match is paused.'
-  if (phase === 'head_start' && role === 'hunter') return 'Hold position. Runners have a head start.'
-  if (phase === 'head_start' && role === 'runner') return 'Move now. Hunters are not released yet.'
-  if (phase === 'head_start') return 'Head start is running.'
-  if (status === 'jailed') return 'You are jailed. A free runner can hold Jailbreak.'
   if (status === 'eliminated') return 'You are out of this match.'
-  if (role === 'hunter' && mode === 'infection') return 'Tag a runner by hand to infect them.'
-  if (role === 'hunter') return 'Find runners and tag them by hand.'
-  if (role === 'runner' && mode === 'infection') return 'Stay human until time runs out.'
-  if (role === 'runner') return 'Stay free until time runs out.'
+  if (role === 'hunter' && phase === 'head_start') return 'Hold position. Runner locations open when the head start ends.'
+  if (role === 'hunter') return 'Tag a runner by hand. GPS only checks that you are close enough to ask.'
+  if (role === 'runner' && phase === 'head_start') return 'Move now. Hunters cannot see you yet.'
+  if (role === 'runner') return 'Stay human until time runs out. You will not see the hunters.'
   if (role === 'referee') return 'Watch the field and resolve tag disputes.'
   return 'Stay inside the boundary.'
 }
@@ -423,6 +300,10 @@ const styles = StyleSheet.create({
   meta: { color: colors.muted, fontSize: 12, letterSpacing: 0.4 },
   task: { color: colors.text, fontSize: 14, lineHeight: 18, marginTop: 2 },
   danger: { backgroundColor: colors.hunter, paddingHorizontal: 16, paddingVertical: 12, gap: 2 },
+  critical: { backgroundColor: '#8E1028' },
+  safeBand: { backgroundColor: colors.surface },
+  progressTrack: { height: 6, backgroundColor: colors.line, marginTop: 4 },
+  progressFill: { height: 6, backgroundColor: colors.hunter },
   dangerTitle: { color: colors.ink, fontSize: 28, letterSpacing: 1 },
   dangerBody: { ...bodyMedium, color: colors.ink, fontSize: 16, lineHeight: 21 },
   alerts: { marginHorizontal: 12, gap: 8 },

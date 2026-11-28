@@ -31,22 +31,17 @@ export function ResultsScreen() {
       type: event.type,
     }))
     .filter((event): event is { id: number; label: string; clock: string; mine: boolean; type: string } => Boolean(event.label))
-  const collected = events.filter((event) => event.type === 'powerup_collected' && event.mine).length
-  const used = events.filter((event) => event.type === 'powerup_activated' && event.mine).length
 
   const stats: [string, string][] = [
     ['Duration', formatClock(state.stats.durationSeconds * 1000)],
     ['Players', String(state.members.length)],
-    ['Confirmed tags', String(state.stats.confirmedTags)],
-    ['Jailbreaks', String(state.stats.successfulJailbreaks)],
-    ['Runners free', String(state.stats.survivingRunners)],
-    ['Jailed', String(state.stats.jailedRunners)],
+    ['Infections', String(state.stats.confirmedTags)],
+    ['Runners left', String(state.stats.survivingRunners)],
     ['Hunters', String(state.stats.hunters)],
   ]
   const yours: [string, string][] = [
     ['Role', state.me.role],
     ['Your tags', String(state.stats.personalTags)],
-    ['Your jailbreaks', String(state.stats.personalJailbreaks)],
   ]
 
   return (
@@ -67,12 +62,6 @@ export function ResultsScreen() {
             {yours.map(([label, value]) => (
               <Row key={label} label={label} value={value} />
             ))}
-            {state.game.powerupsEnabled || collected + used > 0 ? (
-              <>
-                <Row label="Power-ups collected" value={String(collected)} />
-                <Row label="Power-ups used" value={String(used)} />
-              </>
-            ) : null}
           </View>
         </View>
         <View style={styles.roster}>

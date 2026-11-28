@@ -84,6 +84,7 @@ export function HomeScreen() {
                 <Text style={styles.kicker}>GPS MULTIPLAYER</Text>
                 <Wordmark size={logoSize} align="left" />
                 <Text style={[styles.tagline, styles.taglineWide]}>THE CITY IS YOUR PLAYGROUND.</Text>
+                <Text style={styles.pitch}>Infection. Hunters see runners. Runners never see hunters.</Text>
               </View>
             </View>
           ) : (
@@ -94,6 +95,7 @@ export function HomeScreen() {
                 <Wordmark size={logoSize} align="center" />
               </View>
               <Text style={styles.tagline}>THE CITY IS YOUR PLAYGROUND.</Text>
+              <Text style={styles.pitch}>Infection. Hunters see runners. Runners never see hunters.</Text>
             </>
           )}
         </View>
@@ -140,6 +142,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   taglineWide: { fontSize: 18, letterSpacing: 2.4, textAlign: 'left', marginTop: 4 },
+  pitch: { ...body, color: colors.muted, fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 6 },
   panel: { paddingHorizontal: 22, paddingTop: 12, paddingBottom: 28, justifyContent: 'flex-end', flexGrow: 1 },
   panelWide: { flex: 0.85, justifyContent: 'center', paddingHorizontal: 56, paddingVertical: 48, maxWidth: 560 },
   actions: { gap: 12, width: '100%', maxWidth: 460 },

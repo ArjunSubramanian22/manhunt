@@ -303,6 +303,11 @@ export interface GeolocationLike {
     options?: { enableHighAccuracy?: boolean; maximumAge?: number; timeout?: number },
   ): number;
   clearWatch(id: number): void;
+  getCurrentPosition?: (
+    success: (position: GeolocationPositionLike) => void,
+    error?: (error: { code: number; message: string }) => void,
+    options?: { enableHighAccuracy?: boolean; maximumAge?: number; timeout?: number },
+  ) => void;
 }
 
 export function createBrowserGeolocation(geolocation: GeolocationLike): BrowserGeolocationClient {
@@ -319,8 +324,25 @@ export function createBrowserGeolocation(geolocation: GeolocationLike): BrowserG
         (error) => onError({ code: error.code, message: error.message }),
         options,
       );
+      const timer =
+        typeof geolocation.getCurrentPosition === "function"
+          ? setInterval(() => {
+              geolocation.getCurrentPosition?.(
+                (position) => {
+                  onFix({
+                    coords: position.coords,
+                    timestamp: position.timestamp,
+                    mocked: false,
+                  });
+                },
+                () => undefined,
+                options,
+              );
+            }, 4000)
+          : null;
       return {
         stop() {
+          if (timer) clearInterval(timer);
           geolocation.clearWatch(id);
         },
       };

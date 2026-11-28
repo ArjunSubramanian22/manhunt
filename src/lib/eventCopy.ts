@@ -12,13 +12,17 @@ function text(payload: Payload, key: string) {
 export function describeEvent(type: string, payload: Payload): string | null {
   switch (type) {
     case 'tag_confirmed':
-      return `${text(payload, 'hunter')} tagged ${text(payload, 'runner')}`.trim()
+      return payload.mode === 'infection'
+        ? `${text(payload, 'hunter')} infected ${text(payload, 'runner')}`.trim()
+        : `${text(payload, 'hunter')} tagged ${text(payload, 'runner')}`.trim()
+    case 'tag_review':
+      return `${text(payload, 'hunter')} asked the host to review a tag on ${text(payload, 'runner')}`.trim()
     case 'tag_disputed':
       return `${text(payload, 'runner')} disputed ${text(payload, 'hunter')}`.trim()
     case 'tag_rejected':
       return 'A tag was rejected'
     case 'jailbreak':
-      return `${text(payload, 'by')} freed ${text(payload, 'released')} from jail`.trim()
+      return null
     case 'game_started':
       return 'Match started'
     case 'hunt_started':

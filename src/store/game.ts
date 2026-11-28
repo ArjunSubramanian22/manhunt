@@ -5,6 +5,7 @@ import type { GameState } from '@/domain'
 import { serverOffsetMs } from '@/lib/time'
 import { getSupabase } from '@/lib/supabase'
 import { isConfigured } from '@/env'
+import { shouldAcceptState } from './stateOrder'
 
 type GameStore = {
   code: string | null
@@ -25,6 +26,7 @@ let timer: ReturnType<typeof setTimeout> | null = null
 let channel: RealtimeChannel | null = null
 let activeCode: string | null = null
 let lastRefreshAt = 0
+let refreshDueAt = 0
 
 function clearTimer() {
   if (timer) clearTimeout(timer)
@@ -40,14 +42,26 @@ export const useGameStore = create<GameStore>((set, get) => ({
   offsetMs: 0,
   loading: false,
   clearError: () => set({ error: null }),
-  apply: (state) =>
+  apply: (state) => {
+    const current = get().state
+    if (
+      !shouldAcceptState(
+        current ? { code: current.game.code, serverNow: current.serverNow } : null,
+        { code: state.game.code, serverNow: state.serverNow },
+        activeCode,
+      )
+    ) {
+      return
+    }
     set({
       state,
+      code: state.game.code,
       error: null,
       loading: false,
       lastSyncAt: Date.now(),
       offsetMs: serverOffsetMs(state.serverNow, Date.now()),
-    }),
+    })
+  },
   refresh: async () => {
     const code = activeCode
     if (!code || !isConfigured()) return
@@ -74,6 +88,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
     set({ code: activeCode, loading: true, error: null, state: null })
 
     const schedule = (delay: number) => {
+      const due = Date.now() + delay
+      if (timer && due >= refreshDueAt) return
+      refreshDueAt = due
       clearTimer()
       timer = setTimeout(async () => {
         const started = Date.now()
@@ -86,8 +103,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
         const waitingOnMe = state?.pendingTags.some(
           (tag) => tag.runnerMemberId === state.me.memberId && tag.status === 'pending',
         )
-        const holding = state?.me.jailbreak.reason === 'holding'
-        const nextDelay = (waitingOnMe || holding ? 1200 : 4000) + Math.random() * 800
+        const playing = state?.game.phase === 'head_start' || state?.game.phase === 'active' || state?.game.phase === 'paused'
+        const nextDelay = waitingOnMe ? 1200 : playing ? 3000 + Math.random() * 1500 : 4000
         schedule(nextDelay)
       }, delay)
     }

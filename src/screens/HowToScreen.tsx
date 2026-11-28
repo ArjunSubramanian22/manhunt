@@ -13,7 +13,7 @@ const chapters = [
     title: 'Hunters',
     color: colors.hunter,
     figure: 'hunter' as const,
-    body: 'Tag by hand. The runner has to confirm. GPS only checks that a tag is plausible. In Classic, a confirmed tag sends them to jail. In Infection, they become a hunter.',
+    body: 'After the head start you see every active runner and every fellow hunter. Tag by hand. The runner has to confirm. GPS only checks that the tag is close enough to ask.',
   },
   {
     id: 'runners',
@@ -21,47 +21,31 @@ const chapters = [
     title: 'Runners',
     color: colors.runner,
     figure: 'runner' as const,
-    body: 'Use the head start. Stay inside the boundary. You win if you are still free when time runs out. Hunters never see your live position.',
-  },
-  {
-    id: 'pings',
-    index: '03',
-    title: 'Approximate pings',
-    color: colors.runner,
-    figure: 'ping' as const,
-    body: 'On each ping, every hunter sees the same circle. It is an uncertainty area, not a live dot. The label shows how old the ping is. Stale pings are dashed.',
+    body: 'You see other runners. You never see hunter coordinates, markers, directions, or trails. Use the head start. Stay human until the timer ends.',
   },
   {
     id: 'proximity',
-    index: '04',
+    index: '03',
     title: 'Proximity',
-    color: colors.jail,
+    color: colors.hunter,
     figure: 'bands' as const,
-    body: 'Runners only get a band. Safe is outside 80 meters. Near is inside 80. Warning is inside 50. Danger is inside 25. The game does not give a direction.',
+    body: 'Safe is over 80 meters. Nearby is within 80. Danger is within 50. Critical is within 25. The warning has no direction. A stale or offline fix is labeled.',
   },
   {
     id: 'tags',
-    index: '05',
-    title: 'Tagging',
+    index: '04',
+    title: 'Infection',
     color: colors.hunter,
     figure: 'tag' as const,
-    body: 'A hunter requests a tag when GPS can corroborate the distance. Confirm only if they actually touched you. A dispute goes to the host or a referee.',
-  },
-  {
-    id: 'jail',
-    index: '06',
-    title: 'Jailbreaks',
-    color: colors.jail,
-    figure: 'jail' as const,
-    body: 'Classic only. A free runner stands inside the yellow jail and holds Jailbreak to release jailed runners. Infection has no jail.',
+    body: 'Confirm only if they actually touched you. A confirmed tag turns you into a hunter immediately, opens runner locations on your map, and turns your interface red. A dispute goes to the host or a referee. GPS never tags anyone by itself.',
   },
   {
     id: 'bounds',
-    index: '07',
-    title: 'Boundaries',
+    index: '05',
+    title: 'Winning',
     color: colors.primary,
     figure: 'boundary' as const,
-    body: 'The orange circle is the field. The yellow marker is jail. Leaving the field starts a grace timer. It does not eliminate you by itself.',
+    body: 'Hunters win the moment zero runners remain. Runners win if the timer expires with at least one runner still human. The orange circle is the field. Leaving it starts a grace timer. It does not eliminate you.',
   },
 ]
 
@@ -74,16 +58,9 @@ export function HowToScreen() {
         <NavButton label="Back" onPress={() => router.back()} />
         <Text style={[mono, styles.kicker]}>FIELD MANUAL</Text>
         <Text style={[display, styles.title]}>How to play</Text>
-        <View style={[styles.modes, wide && styles.modesWide]}>
-          <View style={styles.mode}>
-            <Text style={[display, styles.modeTitle]}>Classic</Text>
-            <Text style={styles.body}>Runners get a head start. Tags send them to jail. Hunters win if every runner is jailed. Runners win if one is still free at the end.</Text>
-          </View>
-          <View style={styles.mode}>
-            <Text style={[display, styles.modeTitle, { color: colors.runner }]}>Infection</Text>
-            <Text style={styles.body}>A tagged runner becomes a hunter immediately. There is no jail. Hunters win if everyone is infected.</Text>
-          </View>
-        </View>
+        <Text style={styles.body}>
+          One mode. A physical tag, confirmed by the runner, infects them. Hunters then see the remaining runners. The match does not stop.
+        </Text>
         <View style={wide ? styles.grid : styles.stack}>
           {chapters.map((chapter) => (
             <View key={chapter.id} style={[styles.chapter, wide && styles.chapterWide]}>
@@ -96,10 +73,6 @@ export function HowToScreen() {
             </View>
           ))}
         </View>
-        <Text style={[display, styles.section]}>Optional power-ups</Text>
-        <Text style={styles.body}>
-          Power-ups are off unless the host turns them on. Decoy replaces your next ping with a false circle. Ghost skips that ping. Recon shows still hunter circles, at least 60 meters wide, for 15 seconds. Expose forces one extra approximate runner ping. None of them show an exact position or a direction.
-        </Text>
         <Text style={[display, styles.section]}>Safety</Text>
         {SAFETY_RULES.map((rule, index) => (
           <View key={rule} style={styles.rule}>
@@ -124,7 +97,6 @@ function Figure({ kind, color }: { kind: (typeof chapters)[number]['figure']; co
         </>
       ) : null}
       {kind === 'runner' ? <Path d="M14 50 C24 18 40 58 58 22" stroke={color} strokeWidth="2" fill="none" /> : null}
-      {kind === 'ping' ? <Circle cx="36" cy="36" r="18" stroke={color} strokeWidth="2" strokeDasharray="4 3" fill="none" /> : null}
       {kind === 'bands' ? (
         <>
           <Circle cx="36" cy="36" r="8" stroke={colors.hunter} strokeWidth="2" fill="none" />
@@ -139,13 +111,7 @@ function Figure({ kind, color }: { kind: (typeof chapters)[number]['figure']; co
           <Line x1="29" y1="37" x2="43" y2="31" stroke={colors.text} strokeWidth="1.5" />
         </>
       ) : null}
-      {kind === 'jail' ? <Rect x="22" y="18" width="28" height="36" stroke={color} strokeWidth="2" fill="none" /> : null}
-      {kind === 'boundary' ? (
-        <>
-          <Circle cx="34" cy="36" r="20" stroke={colors.primary} strokeWidth="2" fill="none" />
-          <Rect x="44" y="42" width="8" height="8" fill={colors.jail} />
-        </>
-      ) : null}
+      {kind === 'boundary' ? <Circle cx="36" cy="36" r="20" stroke={colors.primary} strokeWidth="2" fill="none" /> : null}
     </Svg>
   )
 }

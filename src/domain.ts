@@ -43,7 +43,7 @@ export const LIMITS = {
 } as const
 
 export const DEFAULTS = {
-  mode: 'classic' as const,
+  mode: 'infection' as const,
   role: 'runner' as const,
   radiusM: 200,
   hunterCount: 5,
@@ -83,6 +83,19 @@ export const revealSchema = z.object({
   ageSeconds: z.number(),
   stale: z.boolean(),
   source: z.enum(['ping', 'expose']).optional(),
+})
+
+export const trackSchema = z.object({
+  memberId: z.string().uuid(),
+  nickname: z.string(),
+  role: z.enum(ROLES),
+  status: z.enum(PLAYER_STATUSES),
+  lat: z.number(),
+  lng: z.number(),
+  accuracyM: z.number(),
+  ageSeconds: z.number(),
+  stale: z.boolean(),
+  connected: z.boolean(),
 })
 
 export const teammateSchema = z.object({
@@ -204,6 +217,7 @@ export const gameStateSchema = z.object({
   tagTargets: z.array(tagTargetSchema),
   pendingTags: z.array(pendingTagSchema),
   refereeLocations: z.array(teammateSchema),
+  tracks: z.array(trackSchema).optional(),
   joinRequests: z.array(joinRequestSchema),
   events: z.array(gameEventSchema),
   inventory: z
@@ -268,6 +282,7 @@ export type GameState = z.infer<typeof gameStateSchema>
 export type Member = z.infer<typeof memberSchema>
 export type Reveal = z.infer<typeof revealSchema>
 export type Teammate = z.infer<typeof teammateSchema>
+export type Track = z.infer<typeof trackSchema>
 export type PendingTag = z.infer<typeof pendingTagSchema>
 export type GamePhase = (typeof GAME_PHASES)[number]
 export type PlayerRole = (typeof ROLES)[number]

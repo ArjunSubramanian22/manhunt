@@ -59,6 +59,7 @@ async function createGame(options?: {
   mode?: 'classic' | 'infection'
   role?: 'hunter' | 'runner' | 'referee'
   hunters?: number
+  maxPlayers?: number
   headStart?: number
   duration?: number
   ping?: number
@@ -67,6 +68,8 @@ async function createGame(options?: {
   const mode = options?.mode ?? 'classic'
   const role = options?.role ?? 'hunter'
   const hunters = options?.hunters ?? 1
+  const maxPlayers = options?.maxPlayers ?? 10
+  await exec(`select set_config('hunt.allow_classic', '${mode === 'classic' ? 'on' : ''}', false)`)
   const headStart = options?.headStart ?? 0
   const duration = options?.duration ?? 300
   const ping = options?.ping ?? 30
@@ -84,7 +87,7 @@ async function createGame(options?: {
         p_jail_lat => 42.12022,
         p_jail_lng => -88,
         p_hunter_count => ${hunters},
-        p_max_players => 10,
+        p_max_players => ${maxPlayers},
         p_head_start_seconds => ${headStart},
         p_duration_seconds => ${duration},
         p_ping_interval_seconds => ${ping},
@@ -108,18 +111,17 @@ async function joinCode(code: string, nickname: string, avatar: string) {
   )
 }
 
-async function locate(code: string, lat: number, lng: number, when: string) {
-  return parseState(
-    await one(
-      `select public.update_location(
-        p_code => '${code}',
-        p_lat => ${lat},
-        p_lng => ${lng},
-        p_accuracy => 5,
-        p_recorded_at => '${when}'
-      ) as result`,
-    ),
+async function locate(code: string, lat: number, lng: number, when: string, accuracy = 5) {
+  await one(
+    `select public.update_location(
+      p_code => '${code}',
+      p_lat => ${lat},
+      p_lng => ${lng},
+      p_accuracy => ${accuracy},
+      p_recorded_at => '${when}'
+    ) as result`,
   )
+  return parseState(await one(`select public.get_game_state(p_code => '${code}') as result`))
 }
 
 beforeAll(async () => {
@@ -145,7 +147,7 @@ beforeAll(async () => {
     grant usage on schema auth to authenticated, anon, public;
     grant execute on function auth.uid() to authenticated, anon, public;
   `)
-  for (const file of ['0001_schema.sql', '0002_engine.sql', '0003_api.sql', '0004_security.sql', '0005_members_rls.sql', '0006_powerups.sql']) {
+  for (const file of ['0001_schema.sql', '0002_engine.sql', '0003_api.sql', '0004_security.sql', '0005_members_rls.sql', '0006_powerups.sql', '0007_tag_expiry_message.sql', '0008_infection_live.sql', '0009_reliability.sql']) {
     await exec(readFileSync(path.join(ROOT, 'supabase/migrations', file), 'utf8'))
   }
   await exec(`insert into auth.users (id) values ('${A}'), ('${B}'), ('${C}'), ('${D}')`)
@@ -328,7 +330,9 @@ describe('authoritative hunt engine', () => {
     expect(created.game.jailbreakEnabled).toBe(false)
     await asUser(B)
     const blair = parseState(await joinCode(code, 'Blair', 'fox'))
+    await locate(code, 42.12, -88, '2026-06-01T18:00:00Z')
     await asUser(A)
+    await locate(code, 42.12, -88, '2026-06-01T18:00:00Z')
     await one(`select public.start_game(p_code => '${code}') as result`)
     await locate(code, 42.123456, -88, '2026-06-01T18:00:00Z')
     await asUser(B)
@@ -413,5 +417,264 @@ describe('authoritative hunt engine', () => {
     expect(foreignGame.rows).toHaveLength(0)
     expect(foreignMembers.rows).toHaveLength(0)
     await expect(one(`select public.get_game_state(p_code => '${other.game.code}') as result`)).rejects.toThrow(/not in this game/i)
+  })
+
+  it('shows live runners only to hunters after the head start', async () => {
+    await at('2026-06-02T12:00:00Z')
+    await asUser(A)
+    const created = await createGame({ mode: 'infection', headStart: 60, hunters: 1, maxPlayers: 10 })
+    const code = created.game.code
+    expect(created.game.mode).toBe('infection')
+    expect(created.game.jailbreakEnabled).toBe(false)
+    await asUser(B)
+    const blair = parseState(await joinCode(code, 'Blair', 'fox'))
+    await asUser(C)
+    await joinCode(code, 'Casey', 'hawk')
+    await locate(code, 42.12, -88, '2026-06-02T12:00:00Z')
+    await asUser(B)
+    await locate(code, 42.12, -88, '2026-06-02T12:00:00Z')
+    await asUser(A)
+    await locate(code, 42.12, -88, '2026-06-02T12:00:00Z')
+    await one(`select public.start_game(p_code => '${code}') as result`)
+    await locate(code, 42.111111, -88, '2026-06-02T12:00:00Z')
+    await asUser(B)
+    await locate(code, 42.1235, -88, '2026-06-02T12:00:00Z')
+    await asUser(C)
+    await locate(code, 42.124, -88, '2026-06-02T12:00:00Z')
+
+    await asUser(A)
+    const hidden = parseState(await one(`select public.get_game_state(p_code => '${code}') as result`))
+    expect(hidden.game.phase).toBe('head_start')
+    expect(JSON.stringify(hidden.tracks ?? [])).not.toContain('42.1235')
+    expect(JSON.stringify(hidden.reveals)).not.toContain('42.1235')
+    await asUser(B)
+    const runnerHead = parseState(await one(`select public.get_game_state(p_code => '${code}') as result`))
+    expect(JSON.stringify(runnerHead)).not.toContain('42.111111')
+    expect(runnerHead.teammates.some((mate) => mate.nickname === 'Casey')).toBe(true)
+    expect(runnerHead.teammates.every((mate) => mate.role === 'runner')).toBe(true)
+
+    await at('2026-06-02T12:01:05Z')
+    await asUser(A)
+    await locate(code, 42.111111, -88, '2026-06-02T12:01:05Z')
+    await asUser(B)
+    await locate(code, 42.1235, -88, '2026-06-02T12:01:05Z')
+    await asUser(C)
+    await locate(code, 42.124, -88, '2026-06-02T12:01:05Z')
+    await asUser(A)
+    const live = parseState(await one(`select public.get_game_state(p_code => '${code}') as result`))
+    expect(live.game.phase).toBe('active')
+    const blairTrack = live.tracks?.find((track) => track.nickname === 'Blair')
+    const caseyTrack = live.tracks?.find((track) => track.nickname === 'Casey')
+    expect(blairTrack?.lat).toBeCloseTo(42.1235, 4)
+    expect(caseyTrack?.lat).toBeCloseTo(42.124, 4)
+    expect(blairTrack?.stale).toBe(false)
+    expect(live.reveals).toEqual([])
+
+    await locate(code, 42.1235, -88, '2026-06-02T12:01:05Z')
+    await asUser(B)
+    await locate(code, 42.12352, -88, '2026-06-02T12:01:05Z')
+    await asUser(C)
+    await locate(code, 42.12354, -88, '2026-06-02T12:01:05Z')
+    await asUser(A)
+    await one(`select public.request_tag(p_code => '${code}', p_runner_id => '${blair.me.memberId}', p_key => 'live-infect-1') as result`)
+    await asUser(B)
+    const pending = parseState(await one(`select public.get_game_state(p_code => '${code}') as result`))
+    expect(JSON.stringify(pending)).not.toContain('42.111111')
+    const infected = parseState(
+      await one(`select public.respond_tag(p_code => '${code}', p_tag_id => '${pending.pendingTags[0]?.id}', p_decision => 'accept') as result`),
+    )
+    expect(infected.me.role).toBe('hunter')
+    expect(infected.game.phase).toBe('active')
+    expect(infected.stats.hunters).toBe(2)
+    expect(infected.stats.survivingRunners).toBe(1)
+    expect(infected.tracks?.some((track) => track.nickname === 'Casey' && Math.abs(track.lat - 42.12354) < 0.0001)).toBe(true)
+    expect(infected.reveals).toEqual([])
+
+    await asUser(A)
+    const hostAfter = parseState(await one(`select public.get_game_state(p_code => '${code}') as result`))
+    expect(hostAfter.stats.hunters).toBe(2)
+    expect(hostAfter.stats.survivingRunners).toBe(1)
+    expect(hostAfter.tracks?.some((track) => track.role === 'hunter')).toBe(false)
+
+    const casey = hostAfter.members.find((member) => member.nickname === 'Casey')
+    await at('2026-06-02T12:01:30Z')
+    await locate(code, 42.1235, -88, '2026-06-02T12:01:30Z')
+    await asUser(C)
+    await locate(code, 42.12354, -88, '2026-06-02T12:01:30Z')
+    await asUser(A)
+    await one(`select public.request_tag(p_code => '${code}', p_runner_id => '${casey?.memberId}', p_key => 'live-infect-2') as result`)
+    await asUser(C)
+    const caseyView = parseState(await one(`select public.get_game_state(p_code => '${code}') as result`))
+    expect(JSON.stringify(caseyView)).not.toContain('42.111111')
+    const closed = parseState(
+      await one(`select public.respond_tag(p_code => '${code}', p_tag_id => '${caseyView.pendingTags[0]?.id}', p_decision => 'accept') as result`),
+    )
+    expect(closed.game.phase).toBe('finished')
+    expect(closed.game.winner).toBe('hunters')
+    expect(closed.stats.survivingRunners).toBe(0)
+    expect(closed.tracks ?? []).toEqual([])
+    expect(closed.teammates).toEqual([])
+  })
+
+  it('lets runners win when the infection timer expires', async () => {
+    await at('2026-06-02T13:00:00Z')
+    await asUser(A)
+    const created = await createGame({ mode: 'infection', headStart: 0, duration: 300 })
+    const code = created.game.code
+    await asUser(B)
+    await joinCode(code, 'Blair', 'fox')
+    await locate(code, 42.12, -88, '2026-06-02T13:00:00Z')
+    await asUser(A)
+    await locate(code, 42.12, -88, '2026-06-02T13:00:00Z')
+    await one(`select public.start_game(p_code => '${code}') as result`)
+    await at('2026-06-02T13:05:05Z')
+    const finished = parseState(await one(`select public.get_game_state(p_code => '${code}') as result`))
+    expect(finished.game.phase).toBe('finished')
+    expect(finished.game.winner).toBe('runners')
+    expect(finished.tracks ?? []).toEqual([])
+  })
+
+  it('keeps a disputed infection tag visible to the host', async () => {
+    await at('2026-06-02T14:00:00Z')
+    await asUser(A)
+    const created = await createGame({ mode: 'infection', headStart: 0 })
+    const code = created.game.code
+    await asUser(B)
+    const blair = parseState(await joinCode(code, 'Blair', 'fox'))
+    await locate(code, 42.12, -88, '2026-06-02T14:00:00Z')
+    await asUser(A)
+    await locate(code, 42.12, -88, '2026-06-02T14:00:00Z')
+    await one(`select public.start_game(p_code => '${code}') as result`)
+    await locate(code, 42.12, -88, '2026-06-02T14:00:00Z')
+    await asUser(B)
+    await locate(code, 42.12002, -88, '2026-06-02T14:00:00Z')
+    await asUser(A)
+    await one(`select public.request_tag(p_code => '${code}', p_runner_id => '${blair.me.memberId}', p_key => 'dispute-1') as result`)
+    await asUser(B)
+    const view = parseState(await one(`select public.get_game_state(p_code => '${code}') as result`))
+    const disputed = parseState(
+      await one(`select public.respond_tag(p_code => '${code}', p_tag_id => '${view.pendingTags[0]?.id}', p_decision => 'dispute') as result`),
+    )
+    expect(disputed.me.role).toBe('runner')
+    await asUser(A)
+    const host = parseState(await one(`select public.get_game_state(p_code => '${code}') as result`))
+    expect(host.pendingTags.some((tag) => tag.status === 'disputed' && tag.runnerNickname === 'Blair')).toBe(true)
+    expect(host.stats.survivingRunners).toBe(1)
+  })
+
+  it('isolates live tracks across rooms and filters thirty players', async () => {
+    await at('2026-06-02T15:00:00Z')
+    await asUser(A)
+    const created = await createGame({ mode: 'infection', headStart: 0, hunters: 1, maxPlayers: 50 })
+    const code = created.game.code
+    const ids: string[] = []
+    for (let index = 0; index < 29; index += 1) {
+      const id = `10000000-0000-4000-8000-${String(index).padStart(12, '0')}`
+      ids.push(id)
+      await exec('reset role')
+      await exec(`insert into auth.users (id) values ('${id}') on conflict do nothing`)
+      await asUser(id)
+      await joinCode(code, `Runner${String(index).padStart(2, '0')}`, 'wolf')
+      await locate(code, 42.121 + index * 0.0001, -88, '2026-06-02T15:00:00Z')
+    }
+    await asUser(A)
+    await locate(code, 42.12, -88, '2026-06-02T15:00:00Z')
+    await one(`select public.start_game(p_code => '${code}') as result`)
+    await locate(code, 42.111111, -88, '2026-06-02T15:00:00Z')
+    const hunter = parseState(await one(`select public.get_game_state(p_code => '${code}') as result`))
+    expect(hunter.tracks).toHaveLength(29)
+    expect(hunter.stats.survivingRunners).toBe(29)
+    expect(hunter.stats.hunters).toBe(1)
+    expect(hunter.tracks?.every((track) => track.role === 'runner')).toBe(true)
+
+    await asUser(ids[0]!)
+    const runner = parseState(await one(`select public.get_game_state(p_code => '${code}') as result`))
+    expect(JSON.stringify(runner)).not.toContain('42.111111')
+    expect(runner.teammates.every((mate) => mate.role === 'runner')).toBe(true)
+    expect((runner.tracks ?? []).every((track) => track.role === 'runner')).toBe(true)
+
+    await asUser(C)
+    const other = await createGame({ mode: 'infection', headStart: 0 })
+    await asUser(A)
+    await expect(one(`select public.get_game_state(p_code => '${other.game.code}') as result`)).rejects.toThrow(/not in this game/i)
+    const foreign = JSON.stringify(hunter)
+    expect(foreign).not.toContain(other.game.code)
+  })
+
+  it('rejects a stale fix and keeps a newer position', async () => {
+    await at('2026-06-03T10:00:00Z')
+    await asUser(A)
+    const created = await createGame({ mode: 'classic', headStart: 0 })
+    const code = created.game.code
+    await asUser(B)
+    await joinCode(code, 'Blair', 'fox')
+    await asUser(A)
+    await locate(code, 42.2, -88, '2026-06-03T10:00:00Z')
+    await expect(locate(code, 42.9, -88, '2026-06-03T09:59:00Z')).rejects.toThrow(/stale/i)
+    const kept = await locate(code, 42.25, -88, '2026-06-03T09:59:50Z')
+    expect(kept.me.myLat).toBeCloseTo(42.2, 4)
+    const moved = await locate(code, 42.21, -88, '2026-06-03T10:00:00Z')
+    expect(moved.me.myLat).toBeCloseTo(42.21, 4)
+  })
+
+  it('refuses to start an infection match until every player has a fresh fix', async () => {
+    await at('2026-06-03T11:00:00Z')
+    await asUser(A)
+    const created = await createGame({ mode: 'infection', headStart: 0 })
+    const code = created.game.code
+    await asUser(B)
+    await joinCode(code, 'Blair', 'fox')
+    await asUser(A)
+    await expect(one(`select public.start_game(p_code => '${code}') as result`)).rejects.toThrow(/fresh GPS/i)
+    await locate(code, 42.12, -88, '2026-06-03T11:00:00Z')
+    await asUser(B)
+    await locate(code, 42.12002, -88, '2026-06-03T11:00:00Z')
+    await asUser(A)
+    const started = parseState(await one(`select public.start_game(p_code => '${code}') as result`))
+    expect(started.game.phase).toBe('active')
+  })
+
+  it('sends a weak GPS tag to the host and cancels the other hunter request', async () => {
+    await at('2026-06-03T12:00:00Z')
+    await asUser(A)
+    const created = await createGame({ mode: 'infection', headStart: 0, hunters: 2, maxPlayers: 10 })
+    const code = created.game.code
+    await asUser(B)
+    const blair = parseState(await joinCode(code, 'Blair', 'fox'))
+    await locate(code, 42.12, -88, '2026-06-03T12:00:00Z')
+    await asUser(C)
+    await joinCode(code, 'Casey', 'hawk')
+    await locate(code, 42.12001, -88, '2026-06-03T12:00:00Z')
+    await asUser(A)
+    await locate(code, 42.12002, -88, '2026-06-03T12:00:00Z')
+    const roster = parseState(await one(`select public.get_game_state(p_code => '${code}') as result`))
+    const casey = roster.members.find((member) => member.nickname === 'Casey')
+    await one(`select public.set_member_role(p_code => '${code}', p_member_id => '${casey?.memberId}', p_role => 'hunter') as result`)
+    await one(`select public.start_game(p_code => '${code}') as result`)
+    await at('2026-06-03T12:00:05Z')
+    await locate(code, 42.12002, -88, '2026-06-03T12:00:05Z', 80)
+    await asUser(B)
+    await locate(code, 42.12, -88, '2026-06-03T12:00:05Z', 80)
+    await asUser(A)
+    const review = parseState(
+      await one(`select public.request_tag(p_code => '${code}', p_runner_id => '${blair.me.memberId}', p_key => 'weak-gps-1') as result`),
+    )
+    expect(review.pendingTags.some((tag) => tag.status === 'disputed' && tag.runnerNickname === 'Blair')).toBe(true)
+    expect(review.members.find((member) => member.nickname === 'Blair')?.role).toBe('runner')
+
+    await at('2026-06-03T12:00:10Z')
+    await locate(code, 42.12002, -88, '2026-06-03T12:00:10Z')
+    await asUser(C)
+    await locate(code, 42.12001, -88, '2026-06-03T12:00:10Z')
+    await asUser(B)
+    await locate(code, 42.12002, -88, '2026-06-03T12:00:10Z')
+    await asUser(C)
+    await one(`select public.request_tag(p_code => '${code}', p_runner_id => '${blair.me.memberId}', p_key => 'second-hunter') as result`)
+    await asUser(A)
+    const open = parseState(await one(`select public.get_game_state(p_code => '${code}') as result`))
+    const reviewId = open.pendingTags.find((tag) => tag.status === 'disputed')?.id
+    const confirmed = parseState(await one(`select public.resolve_tag(p_code => '${code}', p_tag_id => '${reviewId}', p_decision => 'confirm') as result`))
+    expect(confirmed.members.find((member) => member.nickname === 'Blair')?.role).toBe('hunter')
+    expect(confirmed.pendingTags.filter((tag) => tag.runnerNickname === 'Blair')).toEqual([])
   })
 })

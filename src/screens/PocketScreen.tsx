@@ -5,18 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Countdown } from '@/components/Countdown'
 import { Button } from '@/components/ui'
 import type { Fix } from '@/location/types'
-import type { Proximity } from '@/domain'
+import { PROXIMITY_COPY } from '@/lib/field'
 import { useGameStore } from '@/store/game'
 import { useViewport } from '@/hooks/useViewport'
 import { body, bodyMedium, colors, display, mono, roleColor } from '@/theme'
-
-const proximityCopy: Record<Proximity, { label: string; detail: string; color: string }> = {
-  danger: { label: 'DANGER', detail: 'A hunter is within 25 meters.', color: colors.hunter },
-  warning: { label: 'WARNING', detail: 'A hunter is within 50 meters.', color: colors.jail },
-  near: { label: 'NEAR', detail: 'A hunter is within 80 meters.', color: colors.text },
-  safe: { label: 'SAFE', detail: 'No hunter is inside 80 meters.', color: colors.success },
-  unknown: { label: 'UNKNOWN', detail: 'Hunter distance is unknown.', color: colors.muted },
-}
 
 export function PocketScreen({ fix, onMap, onPause }: { fix: Fix | null; onMap: () => void; onPause: () => void }) {
   const insets = useSafeAreaInsets()
@@ -56,7 +48,12 @@ export function PocketScreen({ fix, onMap, onPause }: { fix: Fix | null; onMap: 
   }, [])
 
   if (!state) return null
-  const band = proximityCopy[state.me.proximity]
+  const copy = PROXIMITY_COPY[state.me.proximity]
+  const band = {
+    label: copy.label,
+    detail: copy.detail,
+    color: copy.tone === 'critical' || copy.tone === 'danger' ? colors.hunter : copy.tone === 'near' ? colors.jail : copy.tone === 'safe' ? colors.success : colors.muted,
+  }
   const age = fix ? Math.max(0, Math.round((now - fix.timestamp) / 1000)) : state.me.locationAgeSeconds
   const accuracy = fix?.accuracy ?? state.me.accuracyM
   const syncAge = lastSyncAt ? Math.round((now - lastSyncAt) / 1000) : null

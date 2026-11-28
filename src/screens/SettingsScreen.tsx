@@ -23,7 +23,7 @@ export function SettingsScreen() {
           <Row label="Haptics" value={prefs.haptics} onChange={(haptics) => void prefs.update({ haptics })} />
         </View>
         <Text style={styles.note}>
-          HUNT signs you in anonymously. There is no password. Precise location is kept only for the current game and deleted within 24 hours. Browser vibration and background GPS are not guaranteed, especially on iPhone Safari.
+          HUNT signs you in anonymously. There is no password. During a hunt, hunters see live runner locations. Runners never see hunter coordinates. Location is kept only for the current game and deleted within 24 hours. Browser vibration and background GPS are not guaranteed, especially on iPhone Safari.
         </Text>
       </ScrollView>
     </Screen>

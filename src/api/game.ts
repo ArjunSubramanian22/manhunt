@@ -77,6 +77,8 @@ export async function joinGame(code: string, nickname: string, avatar: string) {
   })
   const pending = pendingJoinSchema.safeParse(data)
   if (pending.success) return pending.data
+  const rejected = z.object({ rejected: z.literal(true), code: z.string(), message: z.string() }).safeParse(data)
+  if (rejected.success) throw new GameError(rejected.data.message)
   return asState(data)
 }
 
@@ -151,15 +153,26 @@ export async function endGame(code: string) {
 }
 
 export async function updateLocation(code: string, latitude: number, longitude: number, accuracy: number, recordedAt: string) {
-  return asState(
-    await rpc('update_location', {
-      p_code: code,
-      p_lat: latitude,
-      p_lng: longitude,
-      p_accuracy: accuracy,
-      p_recorded_at: recordedAt,
-    }),
-  )
+  return rpc('update_location', {
+    p_code: code,
+    p_lat: latitude,
+    p_lng: longitude,
+    p_accuracy: accuracy,
+    p_recorded_at: recordedAt,
+  })
+}
+
+export async function joinRequestStatus(code: string) {
+  const data = await rpc('join_status', { p_code: code })
+  const parsed = z
+    .object({
+      status: z.enum(['pending', 'approved', 'rejected', 'none']),
+      code: z.string(),
+      message: z.string().nullable().optional(),
+    })
+    .safeParse(data)
+  if (!parsed.success) throw new GameError('Could not check the join request')
+  return parsed.data
 }
 
 export async function setPresence(code: string, background: boolean) {

@@ -7,21 +7,20 @@ export const SAFETY_RULES = [
   'Unreliable GPS is a warning, never an automatic penalty.',
 ]
 
+export const TRACKING_CONSENT =
+  'I understand the tracking. After the head start, hunters see the live location of every runner and fellow hunter. Runners see other runners only. Runners never receive hunter coordinates, directions, or trails. They get a distance warning: Safe, Nearby, Danger, or Critical.'
+
 export const HOW_TO_PLAY = [
   {
-    title: 'Classic',
-    body: 'Runners get a head start. Hunters tag them by hand. Tagged runners go to jail. A free runner inside the jail can hold Jailbreak to release them. Hunters win if every runner is jailed. Runners win if one is still free when time runs out.',
-  },
-  {
     title: 'Infection',
-    body: 'A tagged runner becomes a hunter immediately. There is no jail. Hunters win if everyone is infected. Runners win if someone is still human at the end.',
+    body: 'A confirmed tag turns that runner into a hunter immediately. The match continues. Hunters win when no runners remain. Runners win if one is still human when time runs out.',
   },
   {
     title: 'Location',
-    body: 'Hunters never see a live dot for a runner. Every ping, the server saves one approximate circle and shows that same circle to every hunter. Runners only get a distance band: safe, near, warning, or danger.',
+    body: 'Hunters see live runner and hunter dots during the hunt. During the head start they do not see runners. Runners see fellow runners and a distance band only: Safe over 80 meters, Nearby within 80, Danger within 50, Critical within 25. No hunter direction is ever shown.',
   },
   {
     title: 'Tags',
-    body: 'GPS cannot prove a tag. The hunter asks, and the runner confirms. A dispute goes to the host or referee. Do not spam the button.',
+    body: 'GPS cannot prove a tag. The hunter asks, and the runner confirms the physical touch. A dispute goes to the host or referee. A confirmed tag never happens from GPS alone.',
   },
 ]

@@ -19,8 +19,6 @@ import { QRCodeView } from '@/components/QRCode'
 import { Avatar, Banner, Button, Screen, Sheet } from '@/components/ui'
 import type { GameState, Member } from '@/domain'
 import { invitationUrl } from '@/env'
-import { pingScheduleLabel } from '@/lib/modifiers'
-import { PowerUpRules } from '@/components/powerups'
 import { formatSpan } from '@/lib/time'
 import { useGameStore } from '@/store/game'
 import { useViewport } from '@/hooks/useViewport'
@@ -55,7 +53,8 @@ export function LobbyScreen({
   const hunters = state.members.filter((member) => member.role === 'hunter')
   const runners = state.members.filter((member) => member.role === 'runner')
   const referees = state.members.filter((member) => member.role === 'referee')
-  const canStart = hunters.length === state.game.hunterCount && runners.length >= 1
+  const waitingOnGps = [...hunters, ...runners].filter((member) => !member.locationReady)
+  const canStart = hunters.length === state.game.hunterCount && runners.length >= 1 && waitingOnGps.length === 0
   const columns = width >= 720
 
   async function run(action: () => Promise<GameState | void>) {
@@ -101,7 +100,9 @@ export function LobbyScreen({
         </View>
       ) : null}
       <Summary state={state} />
-      {state.game.powerupsEnabled ? <PowerUpRules /> : null}
+      <Text style={styles.note}>
+        After the head start, hunters see live runner locations. Runners see other runners and a distance warning only. They never see hunter coordinates.
+      </Text>
       <Banner
         tone={foreground === 'granted' ? 'info' : 'warn'}
         text={
@@ -167,7 +168,13 @@ export function LobbyScreen({
       <View style={styles.footer}>
         {state.me.isHost ? (
           <>
-            <Text style={styles.note}>{canStart ? 'Roles are set. Start when everyone is on the field.' : startBlocker(hunters.length, runners.length, state.game.hunterCount)}</Text>
+            <Text style={styles.note}>
+              {waitingOnGps.length > 0
+                ? `${waitingOnGps.map((member) => member.nickname).join(', ')} still need a fresh GPS fix.`
+                : canStart
+                  ? 'Roles are set and GPS is live. Start when everyone is on the field.'
+                  : startBlocker(hunters.length, runners.length, state.game.hunterCount)}
+            </Text>
             <Button label="Start match" size="lg" onPress={() => void run(() => startGame(code))} disabled={!canStart} />
           </>
         ) : (
@@ -211,15 +218,13 @@ function startBlocker(hunters: number, runners: number, hunterCount: number) {
 
 function Summary({ state }: { state: GameState }) {
   const rows: [string, string][] = [
-    ['Mode', state.game.mode],
+    ['Mode', 'Infection'],
     ['Boundary', `${state.game.radiusM} m`],
-    ['Hunters', String(state.game.hunterCount)],
+    ['Starting hunters', String(state.game.hunterCount)],
+    ['Hunters now', String(state.stats.hunters)],
+    ['Runners now', String(state.stats.survivingRunners)],
     ['Head start', formatSpan(state.game.headStartSeconds)],
     ['Length', formatSpan(state.game.durationSeconds)],
-    ['Ping', `${state.game.pingIntervalSeconds}s · ${state.game.pingRadiusM} m`],
-    ['Jailbreak', state.game.jailbreakEnabled ? `On · ${state.game.jailbreakHoldSeconds}s` : 'Off'],
-    ['First reveal', pingScheduleLabel(state.game)],
-    ['Power-ups', state.game.powerupsEnabled ? 'On · safe points only' : 'Off'],
   ]
   return (
     <View style={styles.summary}>

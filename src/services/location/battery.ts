@@ -46,9 +46,9 @@ export function decideTransmit(
 export function buildNativeTaskOptions(): NativeLocationTaskOptions {
   return {
     accuracy: EXPO_ACCURACY.high,
-    timeInterval: 10_000,
+    timeInterval: 4_000,
     distanceInterval: 0,
-    deferredUpdatesInterval: 15_000,
+    deferredUpdatesInterval: 5_000,
     deferredUpdatesDistance: 0,
     pausesUpdatesAutomatically: false,
     showsBackgroundLocationIndicator: true,

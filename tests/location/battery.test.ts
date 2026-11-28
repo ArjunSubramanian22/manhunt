@@ -15,7 +15,8 @@ test("native tracking keeps delivering while a player stands still", () => {
   assert.equal(options.distanceInterval, 0);
   assert.equal(options.pausesUpdatesAutomatically, false);
   assert.equal(options.showsBackgroundLocationIndicator, true);
-  assert.equal(options.deferredUpdatesInterval, 15_000);
+  assert.equal(options.timeInterval, 4_000);
+  assert.equal(options.deferredUpdatesInterval, 5_000);
   assert.equal(options.foregroundService.killServiceOnDestroy, false);
   assert.equal(options.foregroundService.notificationTitle.length > 0, true);
   assert.equal(options.foregroundService.notificationBody.includes("screen") || options.foregroundService.notificationBody.includes("game"), true);

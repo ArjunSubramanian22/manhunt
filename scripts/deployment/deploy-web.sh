@@ -25,6 +25,9 @@ fi
 if [ ! -f "$OUT/index.html" ]; then
   die "No export at $OUT. Run scripts/deployment/export-web.sh first."
 fi
+if [ ! -f "$OUT/vercel.json" ] || ! grep -q '":path\*"' "$OUT/vercel.json"; then
+  die "The export is missing the /:path* rewrite. Direct /create and /join links 404 without it. Run scripts/deployment/export-web.sh."
+fi
 
 STAGE="$(mktemp -d "${TMPDIR:-/tmp}/hunt-web.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT

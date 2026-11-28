@@ -11,12 +11,12 @@ import type {
 } from '@/services/location/types'
 import type { Fix } from './types'
 
-/** Uploads often enough for the server's 15 second freshness window, and under its 40 writes/minute cap. */
+/** Uploads about every 4 seconds, inside the server's freshness window and under its 40 writes/minute cap. */
 export const gameLocationPolicy = {
   maxAccuracyMeters: 50,
   movingDistanceMeters: 8,
-  movingTimeIntervalMs: 5000,
-  stationaryHeartbeatMs: 8000,
+  movingTimeIntervalMs: 4000,
+  stationaryHeartbeatMs: 4000,
 }
 
 const fixListeners = new Set<(fix: Fix) => void>()
